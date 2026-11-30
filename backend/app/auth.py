@@ -113,6 +113,7 @@ def user_response(
         created_at=user.created_at,
         staff_type=user.staff_type,
         verification_status=verification_status,
+        settings=user.settings or {},
     )
 
 

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../hooks/useAuth';
 import { HOME } from '../../config/nav';
 import { Button, Card, Field, Input, Select, cn } from '../../components/ui';
+import { USE_MOCK } from '../../api/client';
 import { Logo } from '../../components/layout/PublicLayout';
 
 const Shell = ({ title, sub, children }) => <div className="hero-bg min-h-screen flex items-center justify-center p-4"><div className="w-full max-w-md"><Link to="/" className="flex justify-center mb-6"><Logo /></Link><Card className="p-7"><h1 className="text-2xl font-extrabold">{title}</h1><p className="text-sm text-gray-500 mt-1 mb-5">{sub}</p>{children}</Card></div></div>;
@@ -24,13 +25,13 @@ export function Login() {
         <Field label="Password" error={f.formState.errors.password?.message}><Input type="password" autoComplete="current-password" {...f.register('password')} /></Field>
         <Button type="submit" loading={busy} className="w-full">Login</Button>
       </form>
-      <div className="mt-5 p-3 rounded-xl bg-pale/60 text-xs"><b>Demo accounts</b> (password <span className="mono">demo123</span>) <div className="flex gap-2 mt-2">{DEMO.map(([r, e]) => <button key={r} type="button" onClick={() => { f.setValue('email', e); f.setValue('password', 'demo123'); }} className="px-3 py-1.5 rounded-lg bg-white border font-semibold hover:bg-white/70">{r}</button>)}</div></div>
+      {USE_MOCK && <div className="mt-5 p-3 rounded-xl bg-pale/60 text-xs"><b>Demo accounts</b> (password <span className="mono">demo123</span>) <div className="flex gap-2 mt-2">{DEMO.map(([r, e]) => <button key={r} type="button" onClick={() => { f.setValue('email', e); f.setValue('password', 'demo123'); }} className="px-3 py-1.5 rounded-lg bg-white border font-semibold hover:bg-white/70">{r}</button>)}</div></div>}
       <p className="text-sm text-center mt-4">New here? <Link to="/register" className="text-brand font-semibold">Create an account</Link></p>
     </Shell>
   );
 }
 
-const schema = z.object({ role: z.enum(['STUDENT', 'MENTOR']), name: z.string().min(2, 'Enter your name'), email: z.string().email('Enter a valid email'), password: z.string().min(6, 'At least 6 characters'), confirm: z.string(), roll_number: z.string().optional(), career_objective: z.string().optional(), mentor_type: z.string().optional() })
+const schema = z.object({ role: z.enum(['STUDENT', 'MENTOR']), name: z.string().min(2, 'Enter your name'), email: z.string().email('Enter a valid email'), password: z.string().min(8, 'At least 8 characters'), confirm: z.string(), roll_number: z.string().optional(), career_objective: z.string().optional(), mentor_type: z.string().optional() })
   .refine((d) => d.password === d.confirm, { path: ['confirm'], message: 'Passwords do not match' })
   .refine((d) => d.role !== 'STUDENT' || (d.roll_number || '').trim().length >= 4, { path: ['roll_number'], message: 'Enter your roll number' });
 export function Register() {

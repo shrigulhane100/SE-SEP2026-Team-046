@@ -21,7 +21,7 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -53,6 +53,7 @@ class User(Base):
         Enum(UserRole, name="chk_users_role", native_enum=False, create_constraint=True)
     )
     staff_type: Mapped[str | None] = mapped_column(String(100))
+    settings: Mapped[dict | None] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -406,3 +407,26 @@ class Notification(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Report(Base):
+    """A participant's report about the advice or conduct in a mentoring relationship."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        CheckConstraint("status IN ('OPEN', 'REVIEWED')", name="chk_reports_status"),
+    )
+
+    report_id: Mapped[int] = mapped_column(primary_key=True)
+    relationship_id: Mapped[int] = mapped_column(
+        ForeignKey("mentoring_relationships.relationship_id")
+    )
+    reported_by: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), server_default="OPEN")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reporter: Mapped[User] = relationship()
+    relationship: Mapped[MentoringRelationship] = relationship()

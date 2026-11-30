@@ -70,6 +70,7 @@ class UserResponse(BaseModel):
     created_at: datetime
     staff_type: str | None
     verification_status: MentorVerification | None
+    settings: dict = {}
 
 
 class TokenResponse(BaseModel):
