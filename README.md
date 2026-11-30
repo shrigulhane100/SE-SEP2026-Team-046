@@ -205,4 +205,4 @@ Milestone 5 is strictly reserved for documentation, quality assurance reports, r
 | **Yash** | Backend Developer | FastAPI endpoints, SQLAlchemy ORM models, Alembic migrations, database tuning. |
 | **Lalithya** | Tester | Automated test suites, integration test verification, contract testing, quality audits. |
 | **Shriyash** | Code Reviewer & DevOps | Docker containerization, GitHub Actions CI/CD pipelines, AWS infrastructure, code review. |
-| **Product Manager** | PM & Scrum Master | Milestones coordination, acceptance criteria validation, end-to-end user acceptance testing. |
+| **Gautham R.** | Product Manager & Scrum Master | Milestones coordination, acceptance criteria validation, end-to-end user acceptance testing, AWS deployment planning. |
