@@ -2,7 +2,7 @@
 
 > **Team**: Team Rock Starz (`SE-SEP2026-Team-046`)  
 > **Course Project**: Software Engineering (`SE-SEP2026`)  
-> **Platform Target**: IITM BS Degree Students (Data Science and Electronic Systems)
+> **Platform Target**: IITM BS Degree Students
 
 ---
 
@@ -145,59 +145,7 @@ The test suite validates compliance with functional requirements, state transiti
 
 ---
 
-## 7. Roadmap & Task Breakdown
-
-### Milestone 4: Frontend-Backend Integration, Deployment & System Testing (Current Sprint)
-
-#### A. Mandatory Next Tasks (Immediate Integration & Stabilization)
-- [ ] **M4.1 – Frontend and Backend Integration (#28)**
-  - Apply integration endpoints to backend (`GET /dashboard`, `PATCH /auth/me`, `POST /auth/change-password`, `POST /relationships/{id}/report`, `GET /admin/stats`, `GET /admin/activity`, `PATCH /admin/users/{id}`, `GET /admin/requests`, `GET /admin/relationships`, `GET /admin/reports`).
-  - Apply database migration `0006_add_reports.py` (adding `users.settings` and `reports` table).
-  - Seed guidance areas and baseline demo accounts (`python -m app.seed --demo`).
-  - Update frontend `Auth.jsx` (8+ char passwords, payload sanitization) and `Settings.jsx`.
-  - Connect frontend to backend with `VITE_USE_MOCK=false` and verify live API communication.
-- [ ] **M4.2 – Integration Defect Resolution and Application Stabilization (#29)**
-  - Execute automated contract checker (`contract_check.py`).
-  - Resolve any response structure mismatches or Pydantic `extra="forbid"` payload issues.
-  - Verify database persistence across full user journeys (Student request → Mentor accept → Goals/Activities → Review).
-  - Perform regression testing on authenticated session revocation and 48-hour request expiration.
-
-#### B. Planned Milestone 4 Engineering Tasks
-- [ ] **M4.3 – Dockerization and Container Configuration (#30)**
-  - Author production `Dockerfile` for FastAPI backend (multi-stage build).
-  - Author production `Dockerfile` for React frontend (multi-stage Nginx build).
-  - Create `docker-compose.yml` orchestrating PostgreSQL, backend, and frontend containers.
-- [ ] **M4.4 – GitHub Actions CI/CD Pipeline (#31)**
-  - Implement continuous integration workflow running automated linter and pytest suite against a PostgreSQL service container.
-  - Implement automated build and container publishing workflow.
-- [ ] **M4.5 – AWS Deployment and Environment Configuration (#32)**
-  - Configure cloud PostgreSQL database (AWS RDS PostgreSQL).
-  - Deploy containerized services to AWS (AWS EC2 / ECS / App Runner).
-  - Configure domain, reverse proxy, environment secrets, and SSL/TLS certificates.
-- [ ] **M4.6 – Integration, System and Regression Testing (#33)**
-  - Execute full end-to-end regression test suite on the deployed cloud environment.
-  - Validate performance under simulated concurrency and verify security controls.
-- [ ] **M4.7 – Final Technical Review and Deployment Approval (#34)**
-  - Code reviewer audit of Dockerfiles, GitHub Actions workflows, and live deployment configuration.
-- [ ] **M4.8 – Milestone 4 Final Submission (#35)**
-  - Consolidate deployment logs, live URL verification, and acceptance sign-offs.
-
----
-
-### Milestone 5: Final Project Documentation, Demonstration & Submission (Planned)
-
-Milestone 5 is strictly reserved for documentation, quality assurance reports, release preparation, and presentation:
-- [ ] **M5.1 – Final Technical Documentation (#36)**
-- [ ] **M5.2 – User Guide and Administrator Documentation (#37)**
-- [ ] **M5.3 – Final Testing Report and Quality Evidence (#38)**
-- [ ] **M5.4 – Final Demonstration Preparation (#39)**
-- [ ] **M5.5 – Repository Cleanup and Final Release Preparation (#40)**
-- [ ] **M5.6 – Final Technical Review (#41)**
-- [ ] **M5.7 – Final Project Submission and Demonstration (#42)**
-
----
-
-## 8. Team Roles & Ownership
+## 7. Team Roles & Ownership
 
 | Name | Role | Core Ownership |
 |---|---|---|
