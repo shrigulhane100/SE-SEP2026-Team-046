@@ -120,6 +120,8 @@ SE-SEP2026-Team-046/
 │   ├── testing/              # Formal audit and test reports
 │   └── uml-class-diagram/    # System domain and class models
 ├── CONTRIBUTING.md           # Contribution guidelines and branching strategy
+├── DOCKER.md                 # Docker multi-container setup and guide
+├── CI_CD.md                  # GitHub Actions CI pipeline and troubleshooting
 └── CODEOWNERS                # Component ownership
 ```
 
@@ -129,6 +131,8 @@ SE-SEP2026-Team-046/
 - **Frontend Guide**: [`frontend/README.md`](frontend/README.md) & [`docs/frontend/frontend.md`](docs/frontend/frontend.md)
 - **Database & Schema**: [`docs/backend/database.md`](docs/backend/database.md) & [`docs/database-design/database-design.md`](docs/database-design/database-design.md)
 - **Testing Reports**: [`testing/README.md`](testing/README.md) & [`docs/testing/api-testing-report.md`](docs/testing/api-testing-report.md)
+- **Docker Guide**: [`DOCKER.md`](DOCKER.md)
+- **CI/CD Pipeline**: [`CI_CD.md`](CI_CD.md)
 - **Scrum & Sprint Planning**: [`docs/scrum-planning/scrum-planning.md`](docs/scrum-planning/scrum-planning.md) & [`docs/kanban-board/kanban-board.md`](docs/kanban-board/kanban-board.md)
 
 ---
