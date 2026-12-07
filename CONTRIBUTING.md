@@ -1,6 +1,6 @@
 # Contributing Guidelines
 
-Thank you for contributing! Follow these guidelines to keep work organized, changes easy to review, and the main branch stable.
+Follow these guidelines to keep work organized, changes easy to review, and the main branch stable.
 
 ## 1. Open and Assign an Issue
 

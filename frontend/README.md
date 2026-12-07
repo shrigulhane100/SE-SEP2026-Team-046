@@ -10,6 +10,14 @@ npm run dev       # http://localhost:5173
 ```
 Needs Node 18+. `npm run build` makes a production build.
 
+### Running with Docker
+
+From the project root:
+```sh
+docker compose up -d frontend
+```
+The containerized frontend is served by Nginx on [http://localhost:5173](http://localhost:5173). See [DOCKER.md](../DOCKER.md) for full configuration details.
+
 ## Demo accounts (password `demo123`)
 | Role | Email |
 |---|---|

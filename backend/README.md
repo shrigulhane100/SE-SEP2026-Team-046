@@ -50,6 +50,23 @@ uvicorn app.main:create_app --factory --reload
   after a successful database query. It returns `503` with
   `{"detail":"Database unavailable"}` if the database connection fails.
 
+## Running with Docker
+
+From the project root:
+
+```sh
+# Start all services (PostgreSQL, Backend, Frontend)
+docker compose up -d --build
+
+# Run Alembic migrations (automatic on startup, or manually):
+docker compose exec backend alembic upgrade head
+
+# Run tests in the container:
+docker compose exec backend pytest
+```
+
+See [DOCKER.md](../DOCKER.md) for full configuration and execution details.
+
 ## Authentication
 
 Use Swagger or a JSON client to call the following endpoints.
