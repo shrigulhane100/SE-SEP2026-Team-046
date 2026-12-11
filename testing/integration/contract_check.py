@@ -33,7 +33,7 @@ ok(c.put("/profile/me", headers=H(s), json=dict(area_ids=[aid], goals_summary="G
 rq = ok(c.post("/requests", headers=H(s), json=dict(mentor_id=mid, area_id=aid, type="LONG_TERM", objective="Prepare for interviews", message="Hello, I would like guidance on technical interviews.")))
 acc = ok(c.post(f"/requests/{rq['id']}/accept", headers=H(m)))
 rid = acc["relationship"]["id"]
-ok(c.post(f"/relationships/{rid}/goals", headers=H(s), json={"title": "Resume review"}))
+ok(c.post(f"/relationships/{rid}/goals", headers=H(m), json={"title": "Resume review"}))
 ok(c.post(f"/relationships/{rid}/activities", headers=H(m), json=dict(activity_type="MEETING", notes="Intro call", activity_date="2026-11-20")))
 ok(c.post(f"/relationships/{rid}/report", headers=H(s), json={"reason": "Advice was not suitable for me"}))
 ok(c.patch("/auth/me", headers=H(s), json={"name": "Contract Student 2", "settings": {"email_notifications": True}}))

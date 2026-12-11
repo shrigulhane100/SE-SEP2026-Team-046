@@ -54,13 +54,20 @@ def test_relationship_lifecycle(api, admin, areas):
     assert api.call("GET", f"/mentors/{m['id']}", register(api, "STUDENT")["token"]).json()["available"] is False
     rec("same status", "PATCH /relationships/{id}/status", "PAUSED again", 409, st(s, "PAUSED"))
     rec("resume", "PATCH /relationships/{id}/status", "ACTIVE", 200, st(m, "ACTIVE"))
-    rec("student closes", "PATCH /relationships/{id}/status", "CLOSED by student", 403, st(s, "CLOSED"))
+    rec("student cannot complete", "PATCH /relationships/{id}/status", "COMPLETED by student", 403, st(s, "COMPLETED"))
     rec("bad status value", "PATCH /relationships/{id}/status", "DONE", 422, st(s, "DONE"))
-    rec("complete", "PATCH /relationships/{id}/status", "COMPLETED", 200, st(s, "COMPLETED"))
+    rec("complete", "PATCH /relationships/{id}/status", "COMPLETED by mentor", 200, st(m, "COMPLETED"))
     assert api.call("GET", f"/relationships/{rel}", s["token"]).json()["ended_at"] is not None
     rec("reopen completed", "PATCH /relationships/{id}/status", "ACTIVE", 409, st(m, "ACTIVE"))
     # slot freed
     assert api.call("GET", f"/mentors/{m['id']}", s["token"]).json()["available"] is True
+
+
+def test_student_can_leave_early(api, mentor2, areas):
+    s = register(api, "STUDENT")
+    rel, _ = new_relationship(api, s, mentor2, areas[0])
+    r = rec("student leaves", "PATCH /relationships/{id}/status", "CLOSED", 200, api.call("PATCH", f"/relationships/{rel}/status", s["token"], json={"status": "CLOSED"}))
+    assert r.json()["status"] == "CLOSED"
 
 
 def test_mentor_can_close(api, mentor2, areas):
@@ -80,6 +87,6 @@ def rel(api, admin, areas):
 
 def test_closed_relationship_blocks_goal_activity_but_not_feedback(api, rel):
     api.call("PATCH", f"/relationships/{rel['id']}/status", rel["m"]["token"], json={"status": "CLOSED"})
-    rec("goal on closed", "POST goals", "closed", 409, api.call("POST", f"/relationships/{rel['id']}/goals", rel["s"]["token"], json={"title": "a"}))
+    rec("goal on closed", "POST goals", "closed", 409, api.call("POST", f"/relationships/{rel['id']}/goals", rel["m"]["token"], json={"title": "a"}))
     rec("activity on closed", "POST activities", "closed", 409, api.call("POST", f"/relationships/{rel['id']}/activities", rel["s"]["token"], json={"activity_type": "OTHER", "notes": "n"}))
     rec("feedback on closed", "POST feedback", "closed", 200, api.call("POST", f"/relationships/{rel['id']}/feedback", rel["s"]["token"], json={"rating": 5}))

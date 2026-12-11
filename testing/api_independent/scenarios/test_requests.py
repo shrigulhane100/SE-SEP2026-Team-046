@@ -123,3 +123,28 @@ def test_request_expires_after_48_hours(new_student, new_mentor, send_request, e
     assert [r["id"] for r in ok(m.api.get("/requests", params={"status": "EXPIRED"}))] == [req["id"]]
     assert ok(m.api.get("/relationships")) == []
     send_request(s, m)                                                       # student can try again after expiry
+
+
+def test_student_limited_to_one_pending_request_and_one_active_mentor(new_student, new_mentor, send_request, expire_request):
+    s = new_student()
+    m1, m2 = new_mentor(max_mentees=5), new_mentor(max_mentees=5)
+    r1 = send_request(s, m1)
+    # Cannot send to a second mentor while r1 is pending
+    fail(s.api.post("/requests", {"mentor_id": m2.id, "area_id": r1["area_id"], "message": MSG, "type": "LONG_TERM"}), 409, "pending request to another mentor")
+
+    # Allowed after rejection
+    ok(m1.api.post(f"/requests/{r1['id']}/reject", {}))
+    r2 = send_request(s, m2)
+    # Expired request also frees student to send another request
+    expire_request(r2["id"])
+    r3 = send_request(s, m1)
+
+    # Accepting creates ACTIVE relationship -> blocked from sending to another mentor while ACTIVE or PAUSED
+    rel = ok(m1.api.post(f"/requests/{r3['id']}/accept"))["relationship"]
+    fail(s.api.post("/requests", {"mentor_id": m2.id, "area_id": r3["area_id"], "message": MSG, "type": "LONG_TERM"}), 409, "already have an active mentor")
+    ok(s.api.patch(f"/relationships/{rel['id']}/status", {"status": "PAUSED"}))
+    fail(s.api.post("/requests", {"mentor_id": m2.id, "area_id": r3["area_id"], "message": MSG, "type": "LONG_TERM"}), 409, "already have an active mentor")
+
+    # Completing relationship (mentor) allows student to request another mentor again
+    ok(m1.api.patch(f"/relationships/{rel['id']}/status", {"status": "COMPLETED"}))
+    assert send_request(s, m2)["status"] == "PENDING"
