@@ -1,8 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.auth import Database
+from app.auth import AuthSettings, Database
 from app.engagement_schemas import (
     ActivityCreate,
     FeedbackList,
@@ -14,6 +14,7 @@ from app.engagement_schemas import (
 )
 from app.mentoring import (
     ROUTE_ERRORS,
+    Mentor,
     Participant,
     get_relationship,
     other_participant,
@@ -55,7 +56,12 @@ def require_open(relationship: MentoringRelationship) -> None:
     responses=OPEN_RELATIONSHIP_ERRORS,
 )
 def create_goal(
-    relationship_id: ResourceId, data: GoalCreate, user: Participant, db: Database
+    relationship_id: ResourceId,
+    data: GoalCreate,
+    user: Mentor,
+    db: Database,
+    settings: AuthSettings,
+    background_tasks: BackgroundTasks,
 ) -> RelationshipResponse:
     record = get_relationship(db, relationship_id, user, lock=True)
     require_open(record)
@@ -66,6 +72,8 @@ def create_goal(
         NotificationType.GOAL_ADDED,
         f"{user.name} added a goal.",
         record,
+        settings=settings,
+        background_tasks=background_tasks,
     )
     db.flush()
     response = relationship_response(record)
@@ -73,9 +81,15 @@ def create_goal(
     return response
 
 
-@engagement_router.patch("/goals/{goal_id}", responses=OPEN_RELATIONSHIP_ERRORS)
+@engagement_router.patch(
+    "/goals/{goal_id}",
+    responses={
+        **OPEN_RELATIONSHIP_ERRORS,
+        403: {"model": ErrorResponse, "description": "Only mentor can manage goals"},
+    },
+)
 def update_goal(
-    goal_id: ResourceId, data: GoalUpdate, user: Participant, db: Database
+    goal_id: ResourceId, data: GoalUpdate, user: Mentor, db: Database
 ) -> RelationshipResponse:
     relationship_id = db.scalar(
         select(Goal.relationship_id)
@@ -101,7 +115,12 @@ def update_goal(
     responses=OPEN_RELATIONSHIP_ERRORS,
 )
 def record_activity(
-    relationship_id: ResourceId, data: ActivityCreate, user: Participant, db: Database
+    relationship_id: ResourceId,
+    data: ActivityCreate,
+    user: Participant,
+    db: Database,
+    settings: AuthSettings,
+    background_tasks: BackgroundTasks,
 ) -> RelationshipResponse:
     record = get_relationship(db, relationship_id, user, lock=True)
     require_open(record)
@@ -112,6 +131,8 @@ def record_activity(
         NotificationType.ACTIVITY_LOGGED,
         f"{user.name} logged an activity.",
         record,
+        settings=settings,
+        background_tasks=background_tasks,
     )
     db.flush()
     response = relationship_response(record)
@@ -124,7 +145,12 @@ def record_activity(
     responses={404: {"model": ErrorResponse, "description": "Relationship not found"}},
 )
 def save_feedback(
-    relationship_id: ResourceId, data: FeedbackWrite, user: Participant, db: Database
+    relationship_id: ResourceId,
+    data: FeedbackWrite,
+    user: Participant,
+    db: Database,
+    settings: AuthSettings,
+    background_tasks: BackgroundTasks,
 ) -> RelationshipResponse:
     record = get_relationship(db, relationship_id, user, lock=True)
     feedback = next(
@@ -138,6 +164,8 @@ def save_feedback(
             NotificationType.FEEDBACK_RECEIVED,
             f"{user.name} shared feedback.",
             record,
+            settings=settings,
+            background_tasks=background_tasks,
         )
     else:
         feedback.rating = data.rating

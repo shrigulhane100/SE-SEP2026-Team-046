@@ -1,6 +1,6 @@
 from typing import Annotated, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -20,9 +20,10 @@ from app.profile_schemas import (
     GuidanceAreaResponse,
     GuidanceAreaUpdate,
     ManagedGuidanceArea,
+    MentoringModeOption,
     ProfileMetadata,
 )
-from app.schemas import CareerObjective, ErrorResponse
+from app.schemas import AdminStaffType, CareerObjective, ErrorResponse
 
 guidance_router = APIRouter(tags=["Guidance areas"])
 admin_guidance_router = APIRouter(
@@ -49,21 +50,42 @@ def list_active_areas(db: Database) -> list[GuidanceAreaResponse]:
     )
 
 
+STANDARD_INDUSTRIES = [
+    "Information Technology & Software",
+    "Data Science & AI/ML",
+    "Product Management & Design",
+    "Finance & Consulting",
+    "Research & Academia",
+    "Core Engineering & Manufacturing",
+    "Healthcare & Biotech",
+    "Entrepreneurship & Startups",
+    "Public Policy & Social Impact",
+    "Education & EdTech",
+]
+
+
 @guidance_router.get("/meta")
-def profile_metadata(db: Database) -> ProfileMetadata:
+def profile_metadata(db: Database, request: Request) -> ProfileMetadata:
     """Return the choices used in the profile forms."""
-    available_industries = db.scalars(
-        select(MentorProfile.industry)
-        .join(User, User.user_id == MentorProfile.user_id)
-        .where(
-            User.is_active,
-            MentorProfile.verification_status == MentorVerification.VERIFIED,
-            MentorProfile.industry.is_not(None),
-            MentorProfile.industry != "",
+    db_industries = list(
+        db.scalars(
+            select(MentorProfile.industry)
+            .join(User, User.user_id == MentorProfile.user_id)
+            .where(
+                User.is_active,
+                MentorProfile.verification_status == MentorVerification.VERIFIED,
+                MentorProfile.industry.is_not(None),
+                MentorProfile.industry != "",
+            )
+            .distinct()
+            .order_by(MentorProfile.industry)
         )
-        .distinct()
-        .order_by(MentorProfile.industry)
     )
+    seen = {x.lower(): x for x in STANDARD_INDUSTRIES}
+    for ind in db_industries:
+        if ind.lower() not in seen:
+            seen[ind.lower()] = ind
+    available_industries = sorted(seen.values())
     return ProfileMetadata(
         mentor_types=[
             "Recent Graduate",
@@ -73,7 +95,53 @@ def profile_metadata(db: Database) -> ProfileMetadata:
             "Faculty",
         ],
         career_objectives=list(get_args(CareerObjective)),
-        industries=list(available_industries),
+        career_stages=[
+            "Undergraduation in progress",
+            "Undergraduate (Completed)",
+            "Postgraduation in progress",
+            "Postgraduate (Completed)",
+            "Pursuing research (MS / PhD)",
+            "Obtained doctorate (PhD)",
+            "Seeking internship",
+            "Preparing for placements",
+            "Fresher (< 1 year experience)",
+            "Early career (1–5 years experience)",
+            "Experienced professional (5–10 years)",
+            "Senior / Expert (10+ years)",
+            "Entrepreneur / Founder",
+            "Career transition / Returning professional",
+        ],
+        mentoring_modes=[
+            MentoringModeOption(
+                value="Online",
+                label="Live Video Sessions",
+                description="Scheduled 1-on-1 video calls (Google Meet / Jitsi / Zoom).",
+            ),
+            MentoringModeOption(
+                value="Chat",
+                label="Async Text Chat",
+                description="Written Q&A, resume reviews, and asynchronous messages.",
+            ),
+            MentoringModeOption(
+                value="Calls",
+                label="Voice / Phone Calls",
+                description="Audio check-ins and quick career guidance calls.",
+            ),
+        ],
+        industries=available_industries,
+        staff_types=list(get_args(AdminStaffType)),
+        contact_email=getattr(
+            getattr(request.app.state, "settings", None),
+            "contact_email",
+            "contact@rockstarz.dev",
+        ),
+        email_verification_required=bool(
+            getattr(
+                getattr(request.app.state, "settings", None),
+                "email_verification_required",
+                False,
+            )
+        ),
     )
 
 

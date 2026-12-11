@@ -9,16 +9,20 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import Database, require_roles
 from app.mentoring_capacity import occupied_mentees
 from app.models import (
+    Feedback,
     GuidanceArea,
+    MentoringRelationship,
+    MentoringRequest,
     MentorProfile,
     MentorVerification,
     StudentProfile,
+    StudentShortlist,
     User,
     UserRole,
     mentor_guidance_areas,
     student_guidance_areas,
 )
-from app.profile_schemas import MentorProfileData
+from app.profile_schemas import MentorProfileData, ProfileLink
 from app.schemas import ErrorResponse
 
 mentor_router = APIRouter(tags=["Mentor discovery"])
@@ -47,6 +51,44 @@ MENTOR_LOAD = (
     .scalar_subquery()
     .label("active_mentees")
 )
+MENTOR_AVG_RATING = (
+    select(func.round(func.avg(Feedback.rating), 1))
+    .select_from(Feedback)
+    .join(
+        MentoringRelationship,
+        Feedback.relationship_id == MentoringRelationship.relationship_id,
+    )
+    .join(
+        MentoringRequest,
+        MentoringRelationship.request_id == MentoringRequest.request_id,
+    )
+    .where(
+        MentoringRequest.mentor_id == MentorProfile.user_id,
+        Feedback.given_by != MentorProfile.user_id,
+    )
+    .correlate(MentorProfile)
+    .scalar_subquery()
+    .label("average_rating")
+)
+MENTOR_RATING_COUNT = (
+    select(func.count(Feedback.feedback_id))
+    .select_from(Feedback)
+    .join(
+        MentoringRelationship,
+        Feedback.relationship_id == MentoringRelationship.relationship_id,
+    )
+    .join(
+        MentoringRequest,
+        MentoringRelationship.request_id == MentoringRequest.request_id,
+    )
+    .where(
+        MentoringRequest.mentor_id == MentorProfile.user_id,
+        Feedback.given_by != MentorProfile.user_id,
+    )
+    .correlate(MentorProfile)
+    .scalar_subquery()
+    .label("rating_count")
+)
 FilterText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
 
 
@@ -58,8 +100,10 @@ class MentorFilters(BaseModel):
     industry: FilterText | None = None
     mentor_type: FilterText | None = None
     availability: Literal["all", "available", "unavailable"] = "all"
+    mode: Literal["Online", "Chat", "Calls"] | None = None
+    min_rating: float = Field(default=0.0, ge=0.0, le=5.0)
     min_experience: int = Field(default=0, ge=0, le=60)
-    sort: Literal["relevance", "experience"] = "relevance"
+    sort: Literal["relevance", "experience", "rating"] = "relevance"
     limit: int = Field(default=50, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=2147483647)
 
@@ -76,6 +120,12 @@ class MentorResponse(BaseModel):
     skills: list[str]
     past_roles: list[str]
     education: str
+    avatar_url: str | None = None
+    resume_url: str | None = None
+    resume_filename: str | None = None
+    links: list[ProfileLink] = Field(default_factory=list)
+    preferred_modes: list[str] = Field(default_factory=list)
+    availability_slots: list[dict] = Field(default_factory=list)
     area_ids: list[int]
     areas: list[str]
     max_mentees: int
@@ -83,6 +133,8 @@ class MentorResponse(BaseModel):
     is_accepting: bool
     verification_status: MentorVerification
     available: bool
+    average_rating: float | None = None
+    rating_count: int = 0
     match: int | None = Field(ge=0, le=100)
 
 
@@ -127,7 +179,14 @@ def mentor_query(area_ids: list[int]) -> Select:
     else:
         matched = literal(0)
     return (
-        select(MentorProfile, User.name, matched.label("matched_areas"), MENTOR_LOAD)
+        select(
+            MentorProfile,
+            User.name,
+            matched.label("matched_areas"),
+            MENTOR_LOAD,
+            MENTOR_AVG_RATING,
+            MENTOR_RATING_COUNT,
+        )
         .join(User, User.user_id == MentorProfile.user_id)
         .where(
             User.role == UserRole.MENTOR,
@@ -135,7 +194,8 @@ def mentor_query(area_ids: list[int]) -> Select:
             MentorProfile.verification_status == MentorVerification.VERIFIED,
         )
         .options(
-            selectinload(MentorProfile.guidance_areas.and_(GuidanceArea.is_active))
+            selectinload(MentorProfile.guidance_areas.and_(GuidanceArea.is_active)),
+            selectinload(MentorProfile.user),
         )
     )
 
@@ -175,11 +235,20 @@ def apply_filters(query: Select, filters: MentorFilters) -> Select:
         )
     if filters.min_experience:
         query = query.where(MentorProfile.experience_years >= filters.min_experience)
+    if filters.mode:
+        query = query.where(MentorProfile.preferred_modes.any(filters.mode))
+    if filters.min_rating:
+        query = query.where(func.coalesce(MENTOR_AVG_RATING, 0) >= filters.min_rating)
 
     if filters.sort == "relevance":
         query = query.order_by(
             available.desc(),
             query.selected_columns.matched_areas.desc(),
+        )
+    elif filters.sort == "rating":
+        query = query.order_by(
+            func.coalesce(MENTOR_AVG_RATING, 0).desc(),
+            MENTOR_RATING_COUNT.desc(),
         )
     return (
         query.order_by(MentorProfile.experience_years.desc(), User.user_id)
@@ -196,6 +265,8 @@ def mentor_response(
     student_area_count: int = 0,
     account_active: bool = True,
     active_mentees: int,
+    average_rating: float | None = None,
+    rating_count: int = 0,
 ) -> MentorResponse:
     fields = MentorProfileData.model_validate(profile).model_dump(
         exclude={"id", "user_id"}
@@ -204,7 +275,13 @@ def mentor_response(
         (area for area in profile.guidance_areas if area.is_active),
         key=lambda area: area.area_id,
     )
-    # Round half up so the score matches the frontend prototype.
+    is_available = (
+        account_active
+        and profile.verification_status == MentorVerification.VERIFIED
+        and profile.is_accepting
+        and active_mentees < profile.max_mentees
+    )
+    avg_val = float(average_rating) if average_rating is not None else None
     match = (
         (100 * matches + student_area_count // 2) // student_area_count
         if student_area_count
@@ -214,33 +291,40 @@ def mentor_response(
         **fields,
         id=profile.user_id,
         name=name,
+        avatar_url=getattr(getattr(profile, "user", None), "avatar_url", None),
         area_ids=[area.area_id for area in areas],
         areas=[area.name for area in areas],
         active_mentees=active_mentees,
-        available=(
-            account_active
-            and profile.verification_status == MentorVerification.VERIFIED
-            and profile.is_accepting
-            and active_mentees < profile.max_mentees
-        ),
+        available=is_available,
+        average_rating=avg_val,
+        rating_count=int(rating_count or 0),
         match=match,
     )
 
 
 def find_mentors(
-    db: Session, filters: MentorFilters, preferences: list[int]
+    db: Session,
+    filters: MentorFilters,
+    preferences: list[int],
 ) -> list[MentorResponse]:
     rows = db.execute(apply_filters(mentor_query(preferences), filters))
-    return [
-        mentor_response(
-            profile,
-            name,
-            matches=matches,
-            student_area_count=len(preferences),
-            active_mentees=load,
+    out: list[MentorResponse] = []
+    for row in rows:
+        profile, name, matches, load = row[:4]
+        avg_rating = row[4] if len(row) >= 6 else None
+        rating_cnt = row[5] if len(row) >= 6 else 0
+        out.append(
+            mentor_response(
+                profile,
+                name,
+                matches=matches,
+                student_area_count=len(preferences),
+                active_mentees=load,
+                average_rating=avg_rating,
+                rating_count=rating_cnt,
+            )
         )
-        for profile, name, matches, load in rows
-    ]
+    return out
 
 
 @mentor_router.get("/public/mentors")
@@ -271,14 +355,65 @@ def get_mentor(mentor_id: MentorId, student: Student, db: Database) -> MentorRes
     ).one_or_none()
     if row is None:
         raise HTTPException(status_code=404, detail="Mentor not found")
-    profile, name, matches, load = row
+    profile, name, matches, load = row[:4]
+    avg_rating = row[4] if len(row) >= 6 else None
+    rating_cnt = row[5] if len(row) >= 6 else 0
     return mentor_response(
         profile,
         name,
         matches=matches,
         student_area_count=len(preferences),
         active_mentees=load,
+        average_rating=avg_rating,
+        rating_count=rating_cnt,
     )
+
+
+@mentor_router.get("/shortlist")
+def list_shortlist(student: Student, db: Database) -> list[int]:
+    """Return mentor user IDs shortlisted by the signed-in student."""
+    return list(
+        db.scalars(
+            select(StudentShortlist.mentor_id)
+            .where(StudentShortlist.student_id == student.user_id)
+            .order_by(StudentShortlist.created_at.desc())
+        )
+    )
+
+
+@mentor_router.post(
+    "/shortlist/{mentor_id}",
+    status_code=201,
+    responses={404: {"model": ErrorResponse, "description": "Mentor not found"}},
+)
+def add_shortlist(mentor_id: MentorId, student: Student, db: Database) -> dict[str, bool]:
+    exists = db.scalar(
+        select(MentorProfile.profile_id)
+        .join(User, User.user_id == MentorProfile.user_id)
+        .where(
+            MentorProfile.user_id == mentor_id,
+            User.is_active.is_(True),
+            MentorProfile.verification_status == MentorVerification.VERIFIED,
+        )
+    )
+    if exists is None:
+        raise HTTPException(status_code=404, detail="Mentor not found")
+    row = db.get(StudentShortlist, (student.user_id, mentor_id))
+    if row is None:
+        db.add(StudentShortlist(student_id=student.user_id, mentor_id=mentor_id))
+        db.commit()
+    return {"ok": True}
+
+
+@mentor_router.delete("/shortlist/{mentor_id}")
+def remove_shortlist(
+    mentor_id: MentorId, student: Student, db: Database
+) -> dict[str, bool]:
+    row = db.get(StudentShortlist, (student.user_id, mentor_id))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return {"ok": True}
 
 
 @verification_router.get("/mentor-verifications")
@@ -296,7 +431,8 @@ def list_mentor_verifications(db: Database) -> list[MentorVerificationResponse]:
         .join(User, User.user_id == MentorProfile.user_id)
         .where(User.role == UserRole.MENTOR)
         .options(
-            selectinload(MentorProfile.guidance_areas.and_(GuidanceArea.is_active))
+            selectinload(MentorProfile.guidance_areas.and_(GuidanceArea.is_active)),
+            selectinload(MentorProfile.user),
         )
         .order_by(
             (MentorProfile.verification_status == MentorVerification.PENDING).desc(),

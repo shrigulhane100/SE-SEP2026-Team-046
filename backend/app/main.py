@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -8,10 +9,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.auth import admin_router, auth_router
+from app.communication import communication_router
 from app.config import Settings
 from app.db import create_db_engine, get_session
 from app.engagement import engagement_router
@@ -23,6 +25,9 @@ from app.notifications import notification_router
 from app.profiles import profile_router
 from app.request_expiry import run_expiry_worker
 from app.schemas import ErrorResponse, HealthResponse
+from app.seed import ensure_bootstrap_data
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(auth_router)
@@ -37,6 +42,7 @@ router.include_router(request_router)
 router.include_router(relationship_router)
 router.include_router(engagement_router)
 router.include_router(notification_router)
+router.include_router(communication_router)
 router.include_router(integration_router)
 
 
@@ -63,6 +69,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_db_engine(settings)
         app.state.session_factory = sessionmaker(bind=engine)
+        if settings.auto_bootstrap:
+            try:
+                with app.state.session_factory.begin() as db:
+                    ensure_bootstrap_data(
+                        db,
+                        admin_name=settings.default_admin_name,
+                        admin_email=settings.default_admin_email,
+                        admin_password=(
+                            settings.default_admin_password.get_secret_value()
+                            if settings.default_admin_password is not None
+                            else None
+                        ),
+                        admin_staff_type=settings.default_admin_staff_type,
+                        secondary_admin_name=settings.secondary_admin_name,
+                        secondary_admin_email=settings.secondary_admin_email,
+                        secondary_admin_password=(
+                            settings.secondary_admin_password.get_secret_value()
+                            if settings.secondary_admin_password is not None
+                            else None
+                        ),
+                        secondary_admin_staff_type=settings.secondary_admin_staff_type,
+                    )
+            except SQLAlchemyError:
+                logger.exception("Failed to bootstrap default admin and guidance areas")
         stop_expiry = asyncio.Event()
         expiry_worker = asyncio.create_task(
             run_expiry_worker(app.state.session_factory, stop_expiry)

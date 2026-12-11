@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.engagement_schemas import ActivityResponse, FeedbackResponse, GoalResponse
 from app.models import MentoringType, RelationshipStatus, RequestStatus
+from app.profile_schemas import ProfileLink
 
 ResourceId = Annotated[int, Path(gt=0, le=2147483647)]
 BodyId = Annotated[int, Field(strict=True, gt=0, le=2147483647)]
@@ -43,6 +44,12 @@ class StudentBrief(BaseModel):
     education: str | None
     career_stage: str | None
     career_objective: str | None
+    avatar_url: str | None = None
+    email: str | None = None
+    preferred_mode: str | None = None
+    resume_url: str | None = None
+    resume_filename: str | None = None
+    links: list[ProfileLink] = Field(default_factory=list)
 
 
 class MentorBrief(BaseModel):
@@ -50,6 +57,13 @@ class MentorBrief(BaseModel):
     name: str
     current_role: str | None
     organisation: str | None
+    avatar_url: str | None = None
+    email: str | None = None
+    preferred_modes: list[str] = Field(default_factory=list)
+    availability_slots: list[dict] = Field(default_factory=list)
+    resume_url: str | None = None
+    resume_filename: str | None = None
+    links: list[ProfileLink] = Field(default_factory=list)
 
 
 class RequestResponse(BaseModel):
