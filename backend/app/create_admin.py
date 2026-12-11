@@ -46,6 +46,7 @@ def main() -> None:
                     email=email,
                     password_hash=hash_password(password),
                     role=UserRole.ADMIN,
+                    email_verified=True,
                 )
             )
             try:

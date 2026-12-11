@@ -36,6 +36,20 @@ RollNumber = Annotated[
 CareerObjective = Literal[
     "PLACEMENT", "HIGHER_STUDIES", "ENTREPRENEURSHIP", "CAREER_CLARITY"
 ]
+AdminStaffType = Literal[
+    "PROGRAMME_ADMIN",
+    "PROGRAMME_COORDINATOR",
+    "PLACEMENT_TEAM",
+    "FACULTY_ADVISOR",
+    "SYSTEM_ADMIN",
+]
+
+
+class AdminCreateRequest(BaseModel):
+    name: DisplayName
+    email: EmailAddress
+    password: SecretStr = Field(min_length=8, max_length=128)
+    staff_type: AdminStaffType = "PROGRAMME_ADMIN"
 
 
 class LoginRequest(BaseModel):
@@ -69,7 +83,9 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
     staff_type: str | None
+    avatar_url: str | None = None
     verification_status: MentorVerification | None
+    email_verified: bool = False
     settings: dict = {}
 
 
@@ -77,3 +93,25 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     user: UserResponse
+
+
+class EmailVerifyRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=16)
+
+
+class PublicSendVerificationRequest(BaseModel):
+    email: EmailAddress
+
+
+class PublicVerifyEmailRequest(BaseModel):
+    email: EmailAddress
+    code: str = Field(min_length=4, max_length=16)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailAddress
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
