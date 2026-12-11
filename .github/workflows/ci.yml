@@ -73,8 +73,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Run backend unit tests
-        run: python -m pytest -v
+      - name: Verify OpenAPI schema & backend unit tests
+        run: |
+          python -c "from app.config import Settings; from app.main import create_app; schema = create_app(Settings(database_url='postgresql+psycopg://localhost/t', jwt_secret='ci-test-signing-key-at-least-32bytes')).openapi(); print('OpenAPI paths:', len(schema['paths']))"
+          python -m pytest -v
 
   api-integration-tests:
     name: API Functional & Independent Tests
@@ -151,9 +153,10 @@ jobs:
               fh.write(f"DATABASE_URL={url}\n")
           EOF
 
-      - name: Apply Alembic migrations
+      - name: Verify Alembic single head & apply migrations
         working-directory: backend
         run: |
+          python -c "import subprocess; out = subprocess.check_output(['alembic', 'heads'], text=True).strip().splitlines(); assert len(out) == 1, f'Expected 1 Alembic head, found: {out}'; print('Alembic head:', out[0])"
           alembic upgrade head
           alembic current
 
@@ -210,6 +213,17 @@ jobs:
       - name: Run testing/api_functional and testing/api_independent suites
         working-directory: testing
         run: pytest -v --tb=short
+
+      - name: Upload API test evidence artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-reports
+          path: |
+            testing/test_cases.csv
+            testing/api_independent/scenarios/report/e2e-report.md
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Show backend server log on failure
         if: failure()

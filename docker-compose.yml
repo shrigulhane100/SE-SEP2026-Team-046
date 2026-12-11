@@ -28,9 +28,30 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rockstarz_app}:${POSTGRES_PASSWORD:-rockstarz_password}@db:5432/${POSTGRES_DB:-rockstarz_dev}
-      CORS_ORIGINS: '["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:80", "http://localhost", "http://127.0.0.1"]'
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:80","http://localhost","http://127.0.0.1"]}'
       JWT_SECRET: ${JWT_SECRET:-rockstarz_super_secret_jwt_key_at_least_32_chars_long!}
       JWT_EXPIRY_MINUTES: ${JWT_EXPIRY_MINUTES:-60}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-contact@rockstarz.dev}
+      MEETING_BASE_URL: ${MEETING_BASE_URL:-https://meet.jit.si}
+      CALENDAR_UID_DOMAIN: ${CALENDAR_UID_DOMAIN:-rockstarz.dev}
+      AUTO_BOOTSTRAP: ${AUTO_BOOTSTRAP:-true}
+      DEFAULT_ADMIN_NAME: ${DEFAULT_ADMIN_NAME:-Programme Admin}
+      DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:-}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-}
+      DEFAULT_ADMIN_STAFF_TYPE: ${DEFAULT_ADMIN_STAFF_TYPE:-PROGRAMME_ADMIN}
+      SECONDARY_ADMIN_NAME: ${SECONDARY_ADMIN_NAME:-Programme Coordinator}
+      SECONDARY_ADMIN_EMAIL: ${SECONDARY_ADMIN_EMAIL:-}
+      SECONDARY_ADMIN_PASSWORD: ${SECONDARY_ADMIN_PASSWORD:-}
+      SECONDARY_ADMIN_STAFF_TYPE: ${SECONDARY_ADMIN_STAFF_TYPE:-PROGRAMME_COORDINATOR}
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-false}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@rockstarz.dev}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -50,7 +71,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api/v1}
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
         VITE_USE_MOCK: "false"
     container_name: rockstarz-frontend
     restart: unless-stopped
