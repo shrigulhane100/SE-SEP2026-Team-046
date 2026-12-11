@@ -277,7 +277,28 @@ tests/test_10_concurrency_and_journeys.py::test_FULL_JOURNEY_all_roles PASSED   
 
 ## 5. Acceptance Verification
 
-- [x] All 206 scenario-based tests executed and passed (100% success rate).
+- [x] All 206 Sprint 1 scenario-based tests executed and passed (100% success rate).
 - [x] Concurrency and parallel accept race conditions verified.
 - [x] RBAC verified exhaustively across 26 endpoints and 4 user roles.
 - [x] Zero defects or functional gaps identified.
+
+---
+
+## 6. M4.6 E2E Scenario Regression Update (11 Dec 2026 — Run ID `a530e12b`)
+
+Following M4.1–M4.2 integration and M4.6 end-to-end extensions, the full scenario suite expanded from **206 → 213 tests (`213 / 213 passed`, `0 failed`)** against live PostgreSQL (`0001`→`0011`):
+
+| Area / Module | Passed | Failed | What Changed Since Sprint 1 Baseline |
+|---|---|---|---|
+| `test_admin_portal` | 5 | 0 | Verified against dual-admin bootstrap & staff roles |
+| `test_capacity_and_lifecycle` | 11 | 0 | Updated for `ONE_TIME` slot exemption & mentor-only `COMPLETED` vs. student early leave (`CLOSED`) |
+| `test_concurrency_and_journeys` | 4 | 0 | Updated step 8–9 for mentor-only goal creation & status progression |
+| `test_goals_activities_feedback` | 30 | 0 | Enforced `403 Forbidden` when students create or update goals |
+| `test_m4_e2e_workflows` *(New)* | 4 | 0 | Covers `ONE_TIME` auto-completion, closest-first sessions & 5-min reminders, Agenda chat, 2-way support chat/`CLOSED` lock, experiences, and CSV exports |
+| `test_mentor_discovery` | 18 | 0 | Clean regression pass |
+| `test_notifications` | 8 | 0 | Clean regression pass |
+| `test_profiles` | 27 | 0 | Clean regression pass |
+| `test_public_and_auth` | 32 | 0 | Clean regression pass |
+| `test_rbac_matrix` | 61 | 0 | Expanded `59 → 61` with mentor-only `/sessions` & `/goals` enforcement |
+| `test_requests` | 13 | 0 | Expanded `12 → 13` with `test_student_limited_to_one_pending_request_and_one_active_mentor` |
+| **Total Scenario Tests** | **213** | **0** | **Executed cleanly (`testing/api_independent/scenarios/report/e2e-report.md`)** |

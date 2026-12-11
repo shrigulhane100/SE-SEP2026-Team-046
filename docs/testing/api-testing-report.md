@@ -180,3 +180,16 @@ Executed via pytest: **9 collected, 8 passed, 1 skipped, 0 failed in 3.34 s**.
 - [x] Edge-case injection and state transition integrity confirmed.
 - [x] Structured test evidence captured and documented.
 - [x] Zero unresolved defects.
+
+---
+
+## 7. M4.1, M4.2 & M4.6 Integration & Regression Additions (Updated 11 Dec 2026)
+
+Expanded live API functional and root security/state suites from **104 → 110 tests** (`100` functional + `10` independent edge/state transitions), verified alongside the `213`-test E2E scenario suite (**`323 passed, 0 failed`** in isolated PostgreSQL schema `e2e_test_schema`):
+
+| Addition / Regression Update | Tests | Coverage Details | Result |
+|---|---|---|---|
+| `testing/api_functional/test_m4_communication_calendar_support.py` *(New)* | 5 | Live verification of participant messaging, Jitsi/Google Cal/`.ics` meet scheduling, unified calendar feed, mentor shortlist add/list/remove, support ticket creation/chat/reopen/`CLOSED` lock, streaming CSV exports, experiences (`>= 3.0`), forgot/reset password, and multi-admin creation. | **PASS** |
+| `testing/api_functional/test_goals_activities_feedback_notifications.py` *(Updated)* | 13 | Updated goal creation/modification cases to enforce mentor-only goal/task scheduling (`403` for students). | **PASS** |
+| `testing/api_independent/test_state_transitions.py` *(Updated 6 → 7)* | 7 | Added `test_student_can_leave_early` (`CLOSED -> 200`) and verified `COMPLETED` restricted to mentors (`403` for students). | **PASS** |
+| **Combined Live Suite Totals (`testing/`)** | **323** | `100` functional + `10` independent edge/state + `213` E2E scenarios (`235` logged rows in `testing/test_cases.csv`). | **PASS** |

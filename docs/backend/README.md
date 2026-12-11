@@ -8,9 +8,18 @@ Core backend documentation for the **Student Mentoring and Career Support Platfo
 
 The backend documentation is divided into specialized modules:
 
-- [Database Architecture & Migrations](file:///c:/Users/Admin/AppData/Local/GitHubDesktop/app-3.6.6/Desktop/SE-SEP2026-Team-046/docs/backend/database.md): Schema models, relationships, indexing, and Alembic versioning.
-- [REST API Specification](file:///c:/Users/Admin/AppData/Local/GitHubDesktop/app-3.6.6/Desktop/SE-SEP2026-Team-046/docs/backend/api-specification.md): Complete endpoint contract, RBAC matrices, request/response formats, and error codes.
-- [Setup & Deployment Guide](file:///c:/Users/Admin/AppData/Local/GitHubDesktop/app-3.6.6/Desktop/SE-SEP2026-Team-046/docs/backend/setup-and-deployment.md): Environment variables, PostgreSQL setup, database migration, admin seeding, and server execution.
+- [Database Architecture & Migrations](database.md): Schema models, relationships, indexing, and Alembic versioning (`0001` through `0011`).
+- [REST API Specification](api-specification.md): Complete endpoint contract, RBAC matrices, request/response formats, communication hubs, and error codes.
+- [Setup & Deployment Guide](setup-and-deployment.md): Environment variables, PostgreSQL setup, Alembic migration, admin bootstrap, email OTP verification, and server execution.
+- **Additional M4.1–M4.6 Guides:** [Automation & Mail/Calendar](../automation/README.md) · [Deployment & CI/CD](../deployment/README.md) · [M4.6 System Testing Report](../testing/m4-6-system-testing-report.md)
+
+### Verification Captures (`docs/backend/images/`)
+
+![Swagger UI OpenAPI Endpoints](images/swagger-openapi-m4.png)
+*Figure 1: Swagger UI (`/docs`) listing all 72 integrated FastAPI endpoints across Authentication, Communication, Calendar, Support, and Admin.*
+
+![Alembic Migration 0011 Head](images/alembic-upgrade-0011.png)
+*Figure 2: `alembic current` confirming schema at `0011 (head)`.*
 
 ---
 
@@ -33,7 +42,13 @@ flowchart TD
         RBAC --> DiscoveryCtrl[Mentor Discovery Engine]
         RBAC --> MentoringCtrl[Requests & Relationships Lifecycle]
         RBAC --> EngagementCtrl[Goals, Activities, Feedback, Notifications]
-        RBAC --> AdminCtrl[Administrator Portal Service]
+        RBAC --> CommsCtrl[Chat, Sessions, Calendar Sync & Support]
+        RBAC --> AdminCtrl[Administrator Portal & CSV Exports]
+    end
+
+    subgraph Communication & Integration
+        DiscoveryCtrl --> Overlap[Guidance Area Overlap Matching]
+        CommsCtrl --> Mailer[SMTP & .ics Mailer / 1-Click Google Calendar]
     end
 
     subgraph Data Layer

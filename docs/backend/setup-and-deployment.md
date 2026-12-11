@@ -69,10 +69,17 @@ Open `backend/.env` and configure the following parameters:
 
 | Variable | Required | Example Value | Description |
 |---|---|---|---|
-| `DATABASE_URL` | **Yes** | `postgresql+psycopg://rockstarz_app:StrongDbPassword#2026@127.0.0.1:5432/rockstarz_dev` | PostgreSQL connection string using the psycopg3 driver. Special characters in passwords must be URL-encoded. |
-| `JWT_SECRET` | **Yes** | `d4e5f6a1b2c3...` *(min 32 random characters)* | Cryptographic secret key used to sign and verify HMAC-SHA256 JWT access tokens. |
+| `DATABASE_URL` | **Yes** | `postgresql+psycopg://<db_user>:<db_password>@127.0.0.1:5432/<db_name>` | PostgreSQL connection string using the psycopg3 driver. Special characters in passwords must be URL-encoded. |
+| `JWT_SECRET` | **Yes** | `<min_32_byte_random_secret>` | Cryptographic secret key used to sign and verify HMAC-SHA256 JWT access tokens. |
 | `JWT_EXPIRY_MINUTES` | No | `60` | Lifespan of access tokens in minutes (default is 60). |
 | `CORS_ORIGINS` | **Yes** | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON array of permitted browser origin URLs allowed to make cross-origin requests. |
+| `AUTO_BOOTSTRAP` | No | `true` | Automatically creates baseline guidance areas and configured default Admin users on startup. |
+| `DEFAULT_ADMIN_EMAIL`, `DEFAULT_ADMIN_PASSWORD`, `DEFAULT_ADMIN_STAFF_TYPE` | No | *(set privately in `.env`)* | Primary administrator credentials (`PROGRAMME_ADMIN`, bootstrapped verified on startup). |
+| `SECONDARY_ADMIN_EMAIL`, `SECONDARY_ADMIN_PASSWORD`, `SECONDARY_ADMIN_STAFF_TYPE` | No | *(set privately in `.env`)* | Secondary administrator credentials (`PROGRAMME_COORDINATOR`, bootstrapped verified on startup). |
+| `EMAIL_VERIFICATION_REQUIRED` | No | `true` | Enforces 6-digit email OTP verification for all Student and Mentor logins (`false` recommended only for CI ephemeral test runs). |
+| `MAIL_ENABLED` | No | `false` | Enables real SMTP delivery (`true`) or logs readable `[MAIL PREVIEW]` OTP/reset messages in server logs (`false`). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | When mailing | `smtp.gmail.com`, `587` | SMTP credentials for branded HTML + CID logo emails (`OTP`, password resets, and `.ics` session invites). |
+| `FRONTEND_URL`, `CONTACT_EMAIL` | No | `http://localhost:5173`, `contact@rockstarz.dev` | Public frontend base URL (inserted into email links/buttons) and fallback support email address. |
 
 ### Generating a Secure JWT Secret
 Execute the following Python snippet in your terminal:
@@ -95,8 +102,11 @@ alembic upgrade head
 Verify successful execution:
 ```bash
 alembic current
-# Expected output: 0005 (head)
+# Expected output: 0011 (head)
 ```
+
+![Clean PostgreSQL Seed State](images/postgres-clean-seed.png)
+*Figure 1: PostgreSQL tables after clean migration and admin-only seed bootstrap.*
 
 ---
 
@@ -138,6 +148,15 @@ Once started, verify service availability:
 - **Interactive Swagger UI:** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **ReDoc Interactive Reference:** [http://localhost:8000/redoc](http://localhost:8000/redoc)
 - **OpenAPI Schema Specification:** [http://localhost:8000/openapi.json](http://localhost:8000/openapi.json)
+
+### 7.1 Clean Database Reset (Testing from Scratch)
+To wipe all test records while keeping schema migrations (`alembic_version`) intact, then re-create only guidance areas and the configured administrator:
+
+```bash
+cd backend
+python -m app.seed   # ensures guidance areas + configured .env admin only
+```
+Run `TRUNCATE TABLE ... RESTART IDENTITY CASCADE` against application tables (excluding `alembic_version`) before `python -m app.seed` when resetting from a dirty local database.
 
 ---
 

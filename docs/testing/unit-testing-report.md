@@ -67,5 +67,18 @@ backend/tests/
 
 - **Unit Test Execution Log:** 55 passed in 5.28s (`backend/tests/`).
 - **Test Artifacts:** `unit-test-results.xml` (JUnit XML, 55 test cases).
-- **Quality Gates:** 100% pass rate achieved with zero test skips and zero failures.
+- **Quality Gates:** 100% pass rate achieved with zero test skips and zero failures (Sprint 1 baseline: `55 passed`).
 - **Formal Acceptance:** Unit tests satisfy all criteria for backend implementation validation.
+
+---
+
+## 5. M4.1, M4.2 & M4.6 Unit & Regression Additions (Updated 11 Dec 2026)
+
+Expanded `backend/tests/` from **55 → 72 unit tests** (`72 passed in 10.52s`, `0 failed`):
+
+| Test Module | Tests | New / Updated Coverage Added in Integration & Regression | Result |
+|---|---|---|---|
+| `test_communication_and_verification.py` *(New)* | 10 | Email OTP hashing & public verification, admin bypass & dual `.env` admin bootstrap, admin creation, `.ics` & Google Calendar URL generation, 2-way support query chat + `CLOSED` (`409`) lock, closest-upcoming session ordering & 5-min/start session reminders, `ONE_TIME` session auto-completion, mentor-only session/goal creation guards, and centered violet HTML email with inline `cid:rockstarz-logo` + admin footer. | **PASS** |
+| `test_mentoring.py` *(Expanded 6 → 11)* | 11 | Added `test_student_cannot_complete_relationship`, `test_student_can_leave_relationship`, `test_student_cannot_request_second_mentor_while_pending_another`, `test_student_with_active_mentor_cannot_send_new_request`, `test_mentor_cannot_accept_if_student_already_has_active_mentor`, and `test_long_term_request_blocked_at_full_capacity_while_one_time_allowed`. | **PASS** |
+| `test_mentoring_engagement.py` *(Expanded 11 → 13)* | 13 | Updated goal progress recalculation to run under mentor role and added `test_student_cannot_change_goal_status` + `test_student_cannot_create_goal` (`403 Forbidden`). | **PASS** |
+| `test_auth.py`, `test_health.py`, `test_mentor_discovery.py`, `test_profiles_and_guidance.py` | 38 | Retained and re-verified clean regression passes across all `72` collected unit tests. | **PASS** |

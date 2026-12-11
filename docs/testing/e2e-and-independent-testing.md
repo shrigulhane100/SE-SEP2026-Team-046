@@ -95,3 +95,21 @@ The Postman verification suite (`testing/api_independent/postman_results/`) prov
   - Reopening a completed relationship returns `409 Conflict`.
   - Adding goals or activities to a closed relationship returns `409 Conflict`.
   - Closing a relationship as a student returns `403 Forbidden`.
+
+---
+
+## 6. M4.1–M4.6 Independent E2E & Regression Additions (Updated 11 Dec 2026)
+
+Following M4.1–M4.2 full-stack integration, the independent black-box suite (`testing/api_independent/scenarios/`) expanded from **206** to **213** scenarios (bringing the live API suite total under `testing/` to **323** tests across 100 functional + 10 root edge/state + 213 independent E2E scenarios):
+
+- **`scenarios/test_m4_e2e_workflows.py` (4 E2E journeys):**
+  - `ONE_TIME` mentoring capacity exemption (allowed alongside full `LONG_TERM` slots), mentor-only `POST /relationships/{id}/sessions` scheduling (Jitsi link + Google Calendar URL, student blocked with `403`), 5-minute `POST /notifications/session-reminders`, agenda-tagged `/relationships/{id}/messages` chat, and `ONE_TIME` auto-completion to `COMPLETED` on session end.
+  - Session ordering (`GET /relationships/{id}/sessions`) verified as closest upcoming first, followed by completed/cancelled sessions newest-first.
+  - Admin support ticket thread creation (`POST /support/queries`), `RESOLVED` → `OPEN` reopen on participant reply, and `409 Conflict` reopen lock once `CLOSED`.
+  - Public experiences visibility threshold (`GET /experiences` vs `GET /public/experiences`) and non-blocking CSV exports (`GET /exports/mentoring`, `GET /admin/exports/relationships`).
+- **`scenarios/test_rbac_matrix.py` (expanded 59 → 61):**
+  - Added mentor-only `POST /relationships/{id}/sessions` to the anonymous (`401`) and cross-role (`403`) permission matrix, plus strict mentor-only guards for relationship goals (`POST /relationships/{id}/goals`, `PATCH /goals/{id}`).
+- **`scenarios/test_requests.py` (expanded 12 → 13):**
+  - Verifies one-active-request and one-active-mentor-at-a-time constraint (`409 Conflict` when a student with a pending/active request submits to another mentor).
+- **`scenarios/test_capacity_and_lifecycle.py` & `scenarios/test_goals_activities_feedback.py` (regression updates):**
+  - Aligned relationship lifecycle tests with M4 rules: `ONE_TIME` mentoring auto-completes (`COMPLETED`), mentor-only `COMPLETED` completion vs student `CLOSED` leave-early withdrawal, and mentor-only goal completion updates.
