@@ -31,6 +31,9 @@ def settings():
     return Settings(
         database_url="postgresql+psycopg://localhost/rockstarz_test",
         jwt_secret="local-test-signing-key-for-auth-tests",
+        auto_bootstrap=False,
+        email_verification_required=False,
+        mail_enabled=False,
     )
 
 
