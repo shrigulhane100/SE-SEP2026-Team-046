@@ -11,6 +11,6 @@ export const About = () => (
   <Wrap title="About Rock Starz" intro="A student mentoring and career support platform built for IITM BS students, who study online from across India and often lack easy access to people with relevant career experience.">
     <Card><h3 className="font-bold">What we do</h3><p className="text-gray-600 text-sm mt-1">Rock Starz complements the existing IITM BS Mentor-Mentee Portal with career-based discovery, request handling, goal and activity tracking and programme insights.</p></Card>
     <Card><h3 className="font-bold">What mentoring includes</h3><p className="text-gray-600 text-sm mt-1">Guidance, feedback and perspective. It does not include referrals, placement guarantees or academic assessment.</p></Card>
-    <Card><h3 className="font-bold">Team</h3><p className="text-gray-600 text-sm mt-1">Team Rock Starz · SE-SEP2026-Team-046. This is a prototype running on sample data.</p></Card>
+    <Card><h3 className="font-bold">Team</h3><p className="text-gray-600 text-sm mt-1">Team Rock Starz · SE-SEP2026-Team-046 · Student Mentoring and Career Support Platform.</p></Card>
   </Wrap>
 );
