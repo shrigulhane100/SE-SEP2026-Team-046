@@ -11,6 +11,8 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    LargeBinary,
+    Numeric,
     String,
     Table,
     Text,
@@ -53,7 +55,19 @@ class User(Base):
         Enum(UserRole, name="chk_users_role", native_enum=False, create_constraint=True)
     )
     staff_type: Mapped[str | None] = mapped_column(String(100))
+    avatar_url: Mapped[str | None] = mapped_column(String(500))
     settings: Mapped[dict | None] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    email_verified: Mapped[bool] = mapped_column(server_default=false())
+    email_verification_code_hash: Mapped[str | None] = mapped_column(String(128))
+    email_verification_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    password_reset_token_hash: Mapped[str | None] = mapped_column(String(128))
+    password_reset_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    google_calendar_refresh_token: Mapped[str | None] = mapped_column(Text)
+    google_calendar_email: Mapped[str | None] = mapped_column(String(320))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -104,6 +118,9 @@ class StudentProfile(Base):
     skills: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     goals_summary: Mapped[str | None] = mapped_column(Text)
     preferred_mode: Mapped[str | None] = mapped_column(String(100))
+    resume_url: Mapped[str | None] = mapped_column(String(500))
+    resume_filename: Mapped[str | None] = mapped_column(String(255))
+    links: Mapped[list[dict] | None] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     guidance_areas: Mapped[list[GuidanceArea]] = relationship(
         secondary=student_guidance_areas
     )
@@ -139,6 +156,16 @@ class MentorProfile(Base):
         ),
         server_default=MentorVerification.PENDING.value,
     )
+    resume_url: Mapped[str | None] = mapped_column(String(500))
+    resume_filename: Mapped[str | None] = mapped_column(String(255))
+    links: Mapped[list[dict] | None] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    preferred_modes: Mapped[list[str] | None] = mapped_column(
+        ARRAY(Text), server_default=text("'{}'::text[]")
+    )
+    availability_slots: Mapped[list[dict] | None] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    user: Mapped[User] = relationship(viewonly=True)
     guidance_areas: Mapped[list[GuidanceArea]] = relationship(
         secondary=mentor_guidance_areas
     )
@@ -290,11 +317,17 @@ class NotificationType(StrEnum):
     GOAL_ADDED = "GOAL_ADDED"
     ACTIVITY_LOGGED = "ACTIVITY_LOGGED"
     FEEDBACK_RECEIVED = "FEEDBACK_RECEIVED"
+    NEW_MESSAGE = "NEW_MESSAGE"
+    SESSION_PROPOSED = "SESSION_PROPOSED"
+    SESSION_UPDATED = "SESSION_UPDATED"
+    SUPPORT_QUERY_UPDATED = "SUPPORT_QUERY_UPDATED"
 
 
 class NotificationReference(StrEnum):
     REQUEST = "REQUEST"
     RELATIONSHIP = "RELATIONSHIP"
+    SESSION = "SESSION"
+    SUPPORT_QUERY = "SUPPORT_QUERY"
 
 
 class Goal(Base):
@@ -414,6 +447,7 @@ class Report(Base):
 
     __tablename__ = "reports"
     __table_args__ = (
+        Index("ix_reports_status", "status"),
         CheckConstraint("status IN ('OPEN', 'REVIEWED')", name="chk_reports_status"),
     )
 
@@ -430,3 +464,231 @@ class Report(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reporter: Mapped[User] = relationship()
     relationship: Mapped[MentoringRelationship] = relationship()
+
+
+class PlatformExperience(Base):
+    """A student or mentor's platform experience rating and testimonial."""
+
+    __tablename__ = "experiences"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_experiences_user"),
+        CheckConstraint(
+            "rating >= 1.0 AND rating <= 5.0", name="chk_experiences_rating"
+        ),
+    )
+
+    experience_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
+    rating: Mapped[float] = mapped_column(Numeric(2, 1))
+    comment: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    author: Mapped[User] = relationship()
+
+
+class UploadedFile(Base):
+    """Binary storage for uploaded profile avatars and PDF resumes."""
+
+    __tablename__ = "uploaded_files"
+    __table_args__ = (Index("ix_uploaded_files_user_kind", "user_id", "kind"),)
+
+    file_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(20))
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class SessionMode(StrEnum):
+    VIDEO = "VIDEO"
+    CALL = "CALL"
+    CHAT = "CHAT"
+
+
+class SessionStatus(StrEnum):
+    PROPOSED = "PROPOSED"
+    CONFIRMED = "CONFIRMED"
+    RESCHEDULE_REQUESTED = "RESCHEDULE_REQUESTED"
+    CANCELLED = "CANCELLED"
+    COMPLETED = "COMPLETED"
+
+
+class SupportQueryCategory(StrEnum):
+    BUG = "BUG"
+    ACCOUNT = "ACCOUNT"
+    SCHEDULING = "SCHEDULING"
+    FEEDBACK = "FEEDBACK"
+    OTHER = "OTHER"
+
+
+class SupportQueryStatus(StrEnum):
+    OPEN = "OPEN"
+    IN_REVIEW = "IN_REVIEW"
+    RESOLVED = "RESOLVED"
+    CLOSED = "CLOSED"
+
+
+class RelationshipMessage(Base):
+    __tablename__ = "relationship_messages"
+    __table_args__ = (
+        Index("ix_relationship_messages_rel_created", "relationship_id", "created_at"),
+    )
+
+    message_id: Mapped[int] = mapped_column(primary_key=True)
+    relationship_id: Mapped[int] = mapped_column(
+        ForeignKey("mentoring_relationships.relationship_id", ondelete="CASCADE")
+    )
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
+    body: Mapped[str] = mapped_column(Text)
+    attachment_url: Mapped[str | None] = mapped_column(String(500))
+    attachment_label: Mapped[str | None] = mapped_column(String(120))
+    is_read: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    sender: Mapped[User] = relationship()
+    relationship: Mapped[MentoringRelationship] = relationship()
+
+
+class MentoringSession(Base):
+    __tablename__ = "mentoring_sessions"
+    __table_args__ = (
+        Index("ix_mentoring_sessions_rel_starts", "relationship_id", "starts_at"),
+        CheckConstraint("ends_at > starts_at", name="chk_session_time_order"),
+    )
+
+    session_id: Mapped[int] = mapped_column(primary_key=True)
+    relationship_id: Mapped[int] = mapped_column(
+        ForeignKey("mentoring_relationships.relationship_id", ondelete="CASCADE")
+    )
+    proposed_by: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
+    title: Mapped[str] = mapped_column(String(150))
+    agenda: Mapped[str] = mapped_column(Text, server_default="")
+    notes: Mapped[str] = mapped_column(Text, server_default="")
+    mode: Mapped[SessionMode] = mapped_column(
+        Enum(
+            SessionMode,
+            name="chk_session_mode",
+            native_enum=False,
+            create_constraint=True,
+        ),
+        server_default=SessionMode.VIDEO.value,
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    meeting_url: Mapped[str | None] = mapped_column(String(500))
+    google_event_id: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[SessionStatus] = mapped_column(
+        Enum(
+            SessionStatus,
+            name="chk_session_status",
+            native_enum=False,
+            create_constraint=True,
+        ),
+        server_default=SessionStatus.PROPOSED.value,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    proposer: Mapped[User] = relationship(foreign_keys=[proposed_by])
+    relationship: Mapped[MentoringRelationship] = relationship()
+
+
+class SupportQuery(Base):
+    __tablename__ = "support_queries"
+    __table_args__ = (
+        Index("ix_support_queries_status_created", "status", "created_at"),
+    )
+
+    query_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
+    relationship_id: Mapped[int | None] = mapped_column(
+        ForeignKey("mentoring_relationships.relationship_id", ondelete="SET NULL")
+    )
+    category: Mapped[SupportQueryCategory] = mapped_column(
+        Enum(
+            SupportQueryCategory,
+            name="chk_support_query_category",
+            native_enum=False,
+            create_constraint=True,
+        ),
+        server_default=SupportQueryCategory.OTHER.value,
+    )
+    subject: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text)
+    page_url: Mapped[str | None] = mapped_column(String(255))
+    status: Mapped[SupportQueryStatus] = mapped_column(
+        Enum(
+            SupportQueryStatus,
+            name="chk_support_query_status",
+            native_enum=False,
+            create_constraint=True,
+        ),
+        server_default=SupportQueryStatus.OPEN.value,
+    )
+    admin_response: Mapped[str | None] = mapped_column(Text)
+    attachment_url: Mapped[str | None] = mapped_column(String(500))
+    attachment_label: Mapped[str | None] = mapped_column(String(255))
+    handled_by: Mapped[int | None] = mapped_column(ForeignKey("users.user_id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    author: Mapped[User] = relationship(foreign_keys=[user_id])
+    handler: Mapped[User | None] = relationship(foreign_keys=[handled_by])
+    messages: Mapped[list[SupportQueryMessage]] = relationship(
+        order_by="SupportQueryMessage.created_at, SupportQueryMessage.message_id",
+        cascade="all, delete-orphan",
+    )
+
+
+class SupportQueryMessage(Base):
+    __tablename__ = "support_query_messages"
+    __table_args__ = (
+        Index("ix_support_query_messages_query_created", "query_id", "created_at"),
+    )
+
+    message_id: Mapped[int] = mapped_column(primary_key=True)
+    query_id: Mapped[int] = mapped_column(
+        ForeignKey("support_queries.query_id", ondelete="CASCADE")
+    )
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(Text)
+    attachment_url: Mapped[str | None] = mapped_column(String(500))
+    attachment_label: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    sender: Mapped[User] = relationship()
+
+
+class StudentShortlist(Base):
+    __tablename__ = "student_shortlists"
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    mentor_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    note: Mapped[str] = mapped_column(String(300), server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
