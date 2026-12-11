@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X, ChevronDown } from 'lucide-react';
+import { motion } from 'motion/react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X, ChevronDown, MailCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { NAV, ACCENT } from '../../config/nav';
 import NotificationBell from '../common/NotificationBell';
+import SessionReminderMonitor from '../common/SessionReminderMonitor';
+import AgendaChatPopup from '../common/AgendaChatPopup';
+import ErrorBoundary from '../common/ErrorBoundary';
 import { Avatar, cn } from '../ui';
 import { Logo } from './PublicLayout';
 
@@ -32,6 +36,7 @@ export default function DashboardLayout({ role }) {
   useEffect(() => { setDrawer(false); setMenu(false); }, [loc.pathname]);
   const current = NAV[role].find(([to]) => loc.pathname.startsWith(`/${role.toLowerCase()}/${to}`));
   const mentorPending = role === 'MENTOR' && user.verification_status !== 'VERIFIED';
+  const unverifiedEmail = role !== 'ADMIN' && user.email_verified === false;
   return (
     <div className="min-h-screen flex" style={{ '--accent': ACCENT[role] }}>
       <aside className={cn('hidden lg:block bg-white border-r border-black/5 sticky top-0 h-screen shrink-0 transition-all', collapsed ? 'w-[76px]' : 'w-[256px]')}><Sidebar role={role} collapsed={collapsed} /></aside>
@@ -46,7 +51,7 @@ export default function DashboardLayout({ role }) {
           <div className="flex items-center gap-2">
             <NotificationBell role={role} />
             <div className="relative">
-              <button onClick={() => setMenu(!menu)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-pale"><Avatar name={user.name} size={32} /><span className="hidden sm:block text-sm font-medium max-w-32 truncate">{user.name}</span><ChevronDown size={14} /></button>
+              <button onClick={() => setMenu(!menu)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-pale"><Avatar name={user.name} src={user.avatar_url} size={32} /><span className="hidden sm:block text-sm font-medium max-w-32 truncate">{user.name}</span><ChevronDown size={14} /></button>
               {menu && <div className="absolute right-0 mt-2 w-44 bg-white rounded-card shadow-2xl border border-black/5 py-1 z-40 text-sm">
                 {role !== 'ADMIN' && <Link className="block px-4 py-2 hover:bg-pale" to={`/${role.toLowerCase()}/profile`}>My profile</Link>}
                 <Link className="block px-4 py-2 hover:bg-pale" to={`/${role.toLowerCase()}/settings`}>Settings</Link>
@@ -55,10 +60,32 @@ export default function DashboardLayout({ role }) {
           </div>
         </header>
         <main className="p-4 md:p-8 max-w-7xl w-full mx-auto">
+          {unverifiedEmail && (
+            <div className="mb-4 rounded-card bg-sky-50 border border-sky-200 text-sky-900 text-sm p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <MailCheck size={16} className="text-sky-700 shrink-0" />
+                <span>Verify your email address (<b>{user.email}</b>) to secure calendar invites and password recovery.</span>
+              </span>
+              <Link to={`/${role.toLowerCase()}/settings`} className="font-semibold text-sky-800 underline">
+                Verify now
+              </Link>
+            </div>
+          )}
           {mentorPending && <div className="mb-6 rounded-card bg-amber-50 border border-amber-200 text-amber-900 text-sm p-4">Your mentor account is <b>{user.verification_status.toLowerCase()}</b>. Students can discover you once an administrator verifies your profile. Complete your profile to speed this up.</div>}
-          <Outlet />
+          <ErrorBoundary>
+            <motion.div
+              key={loc.pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+            >
+              <Outlet />
+            </motion.div>
+          </ErrorBoundary>
         </main>
       </div>
+      <SessionReminderMonitor role={role} />
+      <AgendaChatPopup role={role} />
     </div>
   );
 }

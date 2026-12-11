@@ -7,7 +7,7 @@ const ahead = (ms) => new Date(Date.now() + ms).toISOString();
 export const nextId = (arr) => arr.reduce((m, x) => Math.max(m, x.id), 0) + 1;
 
 function seed() {
-  const d = { users: [], student_profiles: [], mentor_profiles: [], guidance_areas: [], student_guidance_areas: [], mentor_guidance_areas: [], requests: [], relationships: [], goals: [], activities: [], feedback: [], reports: [], notifications: [] };
+  const d = { users: [], student_profiles: [], mentor_profiles: [], guidance_areas: [], student_guidance_areas: [], mentor_guidance_areas: [], requests: [], relationships: [], goals: [], activities: [], feedback: [], reports: [], experiences: [], notifications: [] };
   ['Placements', 'Higher Studies', 'Research', 'Entrepreneurship', 'Career Clarity', 'Presenting an Online Degree'].forEach((name, i) => d.guidance_areas.push({ id: i + 1, name, is_active: true }));
   const user = (id, role, name, email, daysAgo, x = {}) => d.users.push({ id, role, name, email, password: 'demo123', is_active: true, created_at: ago(daysAgo * D), settings: { email_notifications: false }, ...x });
   const student = (id, name, email, daysAgo, roll, objective, areas, x = {}) => {
@@ -57,6 +57,8 @@ function seed() {
   act(3, 2, 'RESUME_REVIEW', 'Reworked the projects section.', 300, 11); act(4, 2, 'MOCK_INTERVIEW', 'First mock interview on data structures.', 120, 11); act(5, 3, 'MEETING', 'Portfolio feedback session.', 1480, 11);
   d.feedback.push({ id: 1, relationship_id: 3, given_by: 21, rating: 5, comments: 'Very practical and clear guidance.', created_at: ago(95 * H) });
   d.reports.push({ id: 1, relationship_id: 5, reported_by: 26, reason: 'The advice felt generic and the mentor stopped responding.', status: 'OPEN', created_at: ago(50 * H) });
+  d.experiences.push({ id: 1, user_id: 2, rating: 5, comment: 'The structured request made it easy to reach out. My mentor gave practical interview guidance.', created_at: ago(40 * H), updated_at: ago(40 * H) });
+  d.experiences.push({ id: 2, user_id: 11, rating: 4.5, comment: 'Capacity limits let me guide a few students properly instead of many superficially.', created_at: ago(30 * H), updated_at: ago(30 * H) });
   const note = (u, type, message, ref, hAgo, read = false) => d.notifications.push({ id: nextId(d.notifications), user_id: u, type, message, reference_id: ref, is_read: read, created_at: ago(hAgo * H) });
   note(2, 'REQUEST_ACCEPTED', 'Rahul Menon accepted your mentoring request.', 2, 200); note(2, 'REQUEST_REJECTED', 'Priya Sharma declined your request.', 3, 270, true);
   note(11, 'NEW_REQUEST', 'New mentoring request from Alex Student.', 1, 6); note(11, 'NEW_REQUEST', 'New mentoring request from Riya Das.', 4, 3);
