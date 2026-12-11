@@ -1,8 +1,13 @@
+<p align="center">
+  <img src="logo-with-tagline.png" alt="Rock Starz — Dazzling Towards Destiny" width="380" />
+</p>
+
 # Rock Starz – Student Mentoring and Career Support Platform
 
 > **Team**: Team Rock Starz (`SE-SEP2026-Team-046`)  
 > **Course Project**: Software Engineering (`SE-SEP2026`)  
-> **Platform Target**: IITM BS Degree Students
+> **Platform Target**: IITM BS Degree Students  
+> **Quick Setup & Run Guide**: [`SETUP.md`](SETUP.md) | **Docker**: [`DOCKER.md`](DOCKER.md) | **CI/CD**: [`CI_CD.md`](CI_CD.md)
 
 ---
 
@@ -22,23 +27,23 @@ Rock Starz complements academic learning with structured, purpose-driven career 
 The platform is designed around a decoupled, modern client-server architecture:
 
 ```
-┌────────────────────────────────────────────────────────┐
-│                   Frontend (React 18)                  │
-│       Vite 5 · Tailwind CSS 3 · React Router 6         │
-│          React Hook Form · Zod · Sonner · Recharts     │
-└───────────────────────────┬────────────────────────────┘
-                            │ REST APIs (/api/v1)
-                            │ Bearer JWT Authentication
-┌───────────────────────────▼────────────────────────────┐
-│                   Backend (FastAPI)                    │
-│      Python 3.12 · Uvicorn · Pydantic v2 · PyJWT       │
-│               SQLAlchemy 2.0 ORM · Alembic             │
-└───────────────────────────┬────────────────────────────┘
-                            │ psycopg (Connection Pooling)
-┌───────────────────────────▼────────────────────────────┐
-│                 PostgreSQL 14+ Database                │
-│    Relational Schema · Constraints · Foreign Keys      │
-└────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│                    Frontend (React 18.3)                    │
+│     Vite 5 · Tailwind CSS 3 · React Router 6 · Motion 11    │
+│   React Hook Form · Zod · Lucide React · Sonner · Recharts  │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ REST APIs (/api/v1)
+                               │ Bearer JWT Authentication
+┌──────────────────────────────▼──────────────────────────────┐
+│                   Backend (FastAPI 0.163)                   │
+│     Python 3.12 · Uvicorn · Pydantic v2 · PyJWT · Argon2    │
+│    SQLAlchemy 2.0 · Alembic · SMTP HTML Mailer · Jitsi/ICS  │
+└──────────────────────────────┬──────────────────────────────┘
+                               │ psycopg 3 (Connection Pooling)
+┌──────────────────────────────▼──────────────────────────────┐
+│                 PostgreSQL 16-alpine Database               │
+│   19 Relational Tables · JSONB & Binary Media · Row Locks   │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ### Component Architecture Overview
@@ -50,10 +55,12 @@ The platform is designed around a decoupled, modern client-server architecture:
 
 | Layer | Technologies | Key Highlights |
 |---|---|---|
-| **Frontend** | React 18, Vite 5, Tailwind CSS 3, React Router v6 | Single Page Application (SPA), role-based protected routes, accessible UI components, zero UI libraries (custom Tailwind), Recharts visualizations. |
-| **Backend** | FastAPI, Python 3.12, Uvicorn, Pydantic v2 | High-performance asynchronous API, declarative schema validation, Argon2 password hashing, stateless JWT session tracking, background expiry worker. |
-| **Database** | PostgreSQL 14+, SQLAlchemy 2.0, Alembic | Fully normalized relational ER schema (12 tables), database-level unique constraints, transaction-level capacity locks. |
-| **Testing** | Pytest, HTTPX, Postman / Newman | Comprehensive functional, unit, RBAC matrix, and scenario-based multi-role integration test suites. |
+| **Frontend** | React 18.3, Vite 5.4, Tailwind CSS 3.4, React Router 6.28, Motion 11.15, Lucide React, React Hook Form + Zod, Recharts 2.13, Sonner, date-fns | Single Page Application (SPA), role-based protected routes, logo-branded animated page transitions, error-boundary & 404 fail-safes, Agenda Chat popup, 5-minute session reminder monitor, calendar view, and interactive visualizations. |
+| **Backend** | FastAPI 0.163, Python 3.12, Uvicorn 0.54, Pydantic v2, Pydantic Settings, PyJWT 2.15, `pwdlib[argon2]`, `python-multipart`, `email-validator` | Asynchronous REST API, strict schema validation, Argon2 password hashing, stateless/tracked JWT revocation, 48-hour expiry worker, file upload endpoints (avatars, PDF/DOCX resumes, support attachments), and streaming/non-blocking CSV exports. |
+| **Communication & Scheduling** | Python `smtplib` (TLS), `email.mime` HTML/CID Templates, Jitsi Meet (`meet.jit.si`), Google Calendar Intent URLs, RFC-5545 `.ics` invites | Centered violet-themed HTML emails with inline `logo.png` (`cid:rockstarz-logo`), 6-digit OTP email verification & password resets, instant `.ics` calendar attachments, and dynamic `FRONTEND_URL` / `CONTACT_EMAIL` links. |
+| **Database** | PostgreSQL 16, SQLAlchemy 2.0, `psycopg` 3.3, Alembic 1.20 | Normalized relational ER schema (**19 tables**, migrations `0001`–`0011`), binary media storage (`uploaded_files`), `JSONB` multi-degree & social links, and row-level capacity/single-mentor locks. |
+| **Containerization & CI/CD** | Docker (multi-stage Python 3.12 & Nginx/Node 20), Docker Compose, GitHub Actions, Dependabot | Reproducible multi-service Compose stack with healthchecks, automated CI frontend build, backend unit tests, live Postgres API integration pipeline, nightly Alembic/CI maintenance, and automated dependency updates. |
+| **Testing** | Pytest 9.2, HTTPX 0.29, Postman / Newman, Schema Contract Check | **72** backend unit/regression tests (`backend/tests/`), **323** live API functional, security & independent E2E scenarios (`testing/`), plus frontend/backend schema contract verification. |
 
 ---
 
@@ -79,16 +86,18 @@ The database enforces integrity through relational constraints, foreign keys, an
 2. **Discovery & Smart Matching**:
    - Students filter mentors by guidance area, industry, experience, and current availability.
    - Relevance ranking compares the student's guidance preferences with the mentor's expertise.
-3. **Structured Request Lifecycle (48h Auto-Expiry)**:
-   - Students submit requests with a clear message and goal objective. Only one pending request is permitted per student-mentor pair.
-   - Pending requests automatically expire after 48 hours if unanswered, freeing students to approach another mentor.
-4. **Capacity Protection**:
-   - Mentors configure a maximum mentee capacity (e.g. 2 or 3 mentees).
-   - Both `ACTIVE` and `PAUSED` relationships consume capacity. The backend uses row-level locking (`with_for_update`) during request acceptance to prevent race conditions or overbooking.
-5. **Goal Tracking & Activities**:
-   - Mentors and students collaborate on goals (`TODO`, `IN_PROGRESS`, `DONE`) and log interactions (`MEETING`, `RESUME_REVIEW`, `MOCK_INTERVIEW`, `CHECK_IN`, `OTHER`).
-6. **Privacy-First Administration**:
-   - Administrators monitor aggregate trends (registrations, acceptance rate, area demand, capacity utilization) without access to private mentoring chat, notes, or goal titles.
+3. **Structured Request Lifecycle & Single Active Mentor (48h Auto-Expiry)**:
+   - Students may hold at most **one `PENDING` request across all mentors** at a time and at most **one open (`ACTIVE` or `PAUSED`) mentor**, enforced with student/mentor row locks.
+   - Pending requests automatically expire after 48 hours if unanswered (or when rejected/cancelled), freeing the student to approach another mentor.
+4. **Long-Term Capacity vs. One-Time Conversations (`ONE_TIME` vs `LONG_TERM`)**:
+   - Mentors configure a maximum long-term mentee capacity (`max_mentees`), verified via row-level locking (`with_for_update`).
+   - **`LONG_TERM`** mentoring occupies a capacity slot and supports full mentor-managed Goal milestones; **`ONE_TIME`** conversations are exempt from `max_mentees` slots, hide multi-step goal tracking, and automatically mark `COMPLETED` once the first session finishes.
+   - Only mentors can create/update Goals, schedule Meets, or mark a relationship `COMPLETED`; students can leave an open relationship early (`CLOSED`).
+5. **Communication, Agenda Chat, Meet Scheduling & Reminders**:
+   - Active/paused mentoring pairs use a floating **Agenda Chat Popup** (alongside workspace chat), mentor-scheduled `VIDEO`, `CALL`, or `CHAT` sessions sorted closest-upcoming first → recent-past in reverse (with Jitsi Meet rooms, 1-click Google Calendar template links, downloadable `.ics` invites, and shared session notes), in-site toast + DB reminders **5 minutes before and at session start**, and a unified monthly Calendar with direct workspace navigation.
+   - Branded HTML emails (with centered Rock Starz violet layout, inline `cid:rockstarz-logo`, `.ics` attachment, dynamic `FRONTEND_URL` links, and Admin support footer) dispatch via SMTP (`MAIL_ENABLED=true`).
+6. **Privacy-First Administration, Staff Onboarding & Support Chat**:
+   - Administrators monitor aggregate trends, export non-blocking CSV reports, collaborate on 2-way **Support Queries** (user replies reopen `RESOLVED` tickets to `OPEN`, while `CLOSED` tickets lock with HTTP `409`), and add verified Admin staff accounts (`PROGRAMME_ADMIN`, `PROGRAMME_COORDINATOR`, `PLACEMENT_TEAM`, `FACULTY_ADVISOR`, `SYSTEM_ADMIN`), without reading private mentoring chats or goal notes.
 
 ---
 
@@ -97,41 +106,49 @@ The database enforces integrity through relational constraints, foreign keys, an
 ```text
 SE-SEP2026-Team-046/
 ├── backend/                  # FastAPI + SQLAlchemy backend service
-│   ├── alembic/              # Database migration versions (0001 to 0006)
-│   ├── app/                  # Application source code (auth, models, routers, seed)
-│   ├── tests/                # Unit and mock tests
+│   ├── alembic/              # Database migration versions (0001 to 0011)
+│   ├── app/                  # Application source code (auth, models, communication, mailer, seed)
+│   ├── tests/                # Unit, security, and verification tests
 │   └── README.md             # Backend setup & API documentation
 ├── frontend/                 # React 18 + Vite frontend SPA
-│   ├── src/                  # Components, pages, contexts, services, mock server
-│   └── README.md             # Frontend prototype and run instructions
+│   ├── public/               # Brand symbols and tagline assets
+│   ├── src/                  # Components, pages, contexts, services, optional offline mock server
+│   └── README.md             # Frontend application and run instructions
 ├── testing/                  # Centralized test suites & evidence
-│   ├── api_functional/       # Functional test suite (95 tests)
+│   ├── api_functional/       # Functional & end-to-end API suites (M1–M4)
 │   ├── api_independent/      # Black-box, security, and edge-case tests
 │   ├── images/               # Execution test run evidence
 │   └── README.md             # Testing suite documentation
 ├── docs/                     # Project milestone documentation & design artifacts
-│   ├── backend/              # API specifications and deployment guides
+│   ├── automation/           # Email OTP, SMTP, Jitsi Meet, .ics & GitHub Actions docs
+│   ├── backend/              # API specifications, DB schema, and deployment guides
 │   ├── component-architecture/
 │   ├── database-design/
-│   ├── frontend/             # Frontend design documentation
+│   ├── deployment/           # Docker & CI/CD operational guides
+│   ├── frontend/             # Frontend design & integration documentation
 │   ├── gantt-chart/          # Project schedule and timeline
 │   ├── kanban-board/         # Sprint planning and issue tracking boards
 │   ├── scrum-planning/       # Sprint breakdowns and role responsibilities
-│   ├── testing/              # Formal audit and test reports
+│   ├── testing/              # Formal audit and M4.1–M4.2 integration reports
 │   └── uml-class-diagram/    # System domain and class models
-├── CONTRIBUTING.md           # Contribution guidelines and branching strategy
+├── CONTRIBUTING.md           # Contribution guidelines and fork/PR branching strategy
+├── SETUP.md                  # Full local, Docker, Admin & Email OTP setup instructions
 ├── DOCKER.md                 # Docker multi-container setup and guide
 ├── CI_CD.md                  # GitHub Actions CI pipeline and troubleshooting
-└── CODEOWNERS                # Component ownership
+├── CODEOWNERS                # Component ownership
+├── logo-with-tagline.png     # Full Rock Starz brand logo with tagline (README banner)
+└── logo-symbol.png           # Rock Starz symbol icon asset
 ```
 
 ### Key Documentation References
+- **Setup & Run Guide**: [`SETUP.md`](SETUP.md)
 - **API Specification**: [`docs/backend/api-specification.md`](docs/backend/api-specification.md)
-- **Backend Guide**: [`backend/README.md`](backend/README.md) & [`docs/backend/backend.md`](docs/backend/backend.md)
-- **Frontend Guide**: [`frontend/README.md`](frontend/README.md) & [`docs/frontend/frontend.md`](docs/frontend/frontend.md)
+- **Backend Guide**: [`backend/README.md`](backend/README.md) & [`docs/backend/README.md`](docs/backend/README.md)
+- **Frontend Guide**: [`frontend/README.md`](frontend/README.md) & [`docs/frontend/README.md`](docs/frontend/README.md)
 - **Database & Schema**: [`docs/backend/database.md`](docs/backend/database.md) & [`docs/database-design/database-design.md`](docs/database-design/database-design.md)
-- **Testing Reports**: [`testing/README.md`](testing/README.md) & [`docs/testing/api-testing-report.md`](docs/testing/api-testing-report.md)
-- **Docker Guide**: [`DOCKER.md`](DOCKER.md)
+- **Automation (Mail, OTP, Meet & Calendar)**: [`docs/automation/README.md`](docs/automation/README.md)
+- **Testing & Integration Reports**: [`testing/README.md`](testing/README.md) & [`docs/testing/m4-1-and-m4-2-integration-report.md`](docs/testing/m4-1-and-m4-2-integration-report.md)
+- **Docker & Deployment Guide**: [`DOCKER.md`](DOCKER.md) & [`docs/deployment/README.md`](docs/deployment/README.md)
 - **CI/CD Pipeline**: [`CI_CD.md`](CI_CD.md)
 - **Scrum & Sprint Planning**: [`docs/scrum-planning/scrum-planning.md`](docs/scrum-planning/scrum-planning.md) & [`docs/kanban-board/kanban-board.md`](docs/kanban-board/kanban-board.md)
 
