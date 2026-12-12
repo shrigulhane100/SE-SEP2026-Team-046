@@ -6,6 +6,19 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 
+def _validate_postgres_url(value: SecretStr, label: str) -> SecretStr:
+    try:
+        url = make_url(value.get_secret_value())
+    except ArgumentError:
+        raise ValueError(f"{label} must be a valid PostgreSQL URL") from None
+
+    if url.drivername != "postgresql+psycopg" or not url.database:
+        raise ValueError(
+            f"{label} must use postgresql+psycopg and include a database name"
+        )
+    return value
+
+
 class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",
@@ -15,20 +28,20 @@ class DatabaseSettings(BaseSettings):
     )
 
     database_url: SecretStr
+    fallback_database_url: SecretStr | None = None
+    db_connect_timeout: int = Field(default=10, ge=1, le=60)
 
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
-        try:
-            url = make_url(value.get_secret_value())
-        except ArgumentError:
-            raise ValueError("DATABASE_URL must be a valid PostgreSQL URL") from None
+        return _validate_postgres_url(value, "DATABASE_URL")
 
-        if url.drivername != "postgresql+psycopg" or not url.database:
-            raise ValueError(
-                "DATABASE_URL must use postgresql+psycopg and include a database name"
-            )
-        return value
+    @field_validator("fallback_database_url")
+    @classmethod
+    def validate_fallback_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value().strip():
+            return None
+        return _validate_postgres_url(value, "FALLBACK_DATABASE_URL")
 
 
 class Settings(DatabaseSettings):
