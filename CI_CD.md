@@ -42,9 +42,9 @@ In **Settings → Branches → Branch protection rules** for `main`, enable **Re
 
 ## 3. Environment Variables & Secrets
 
-The workflow reads non-sensitive configuration from GitHub **Repository Variables** (`vars`, with defaults) and sensitive credentials exclusively from **Repository Secrets** (`secrets`)—no passwords or secret keys are stored in `.github/workflows/ci.yml`.
+The workflow reads non-sensitive configuration from GitHub **Repository Variables** (`vars`, with defaults) and uses GitHub **Repository Secrets** (`secrets`) when configured. For pull requests where secrets are unavailable, the API integration job uses per-run fallback credentials that are isolated to the ephemeral CI database and test account; they must never be used outside this job.
 
-Configure the following secrets in **Settings → Secrets and variables → Actions → Secrets** before running `api-integration-tests`:
+Configure these secrets in **Settings → Secrets and variables → Actions → Secrets** to use repository-managed credentials for `api-integration-tests`:
 
 | Name | Type | Default / Requirement | Purpose |
 | --- | --- | --- | --- |
@@ -52,13 +52,13 @@ Configure the following secrets in **Settings → Secrets and variables → Acti
 | `CI_POSTGRES_DB` | Variable | Default: `rockstarz_test` | PostgreSQL database name for integration tests. |
 | `CI_ADMIN_EMAIL` | Variable | Default: `ci-admin@example.com` | Email of the seeded administrator account used by `testing/api_functional` and `testing/api_independent`. |
 | `VITE_API_URL` | Variable | Default: `http://localhost:8000/api/v1` | API base URL baked into the Vite production build. |
-| `CI_POSTGRES_PASSWORD` | Secret | **Required** | PostgreSQL password for the CI test database. |
-| `CI_JWT_SECRET` | Secret | **Required** (min 32 bytes) | JWT signing key (must be at least 32 bytes and not `replace_me`). |
-| `CI_ADMIN_PASSWORD` | Secret | **Required** (8–128 chars) | Password for the seeded CI administrator account. |
+| `CI_POSTGRES_PASSWORD` | Secret | Optional; per-run CI-only fallback | PostgreSQL password for the CI test database. |
+| `CI_JWT_SECRET` | Secret | Optional; per-run CI-only fallback | JWT signing key (must be at least 32 bytes and not `replace_me`). |
+| `CI_ADMIN_PASSWORD` | Secret | Optional; per-run CI-only fallback | Password for the seeded CI administrator account. |
 
 ### Secret-Exposure Safeguards
 
-- No plaintext passwords or fallback secrets exist in `.github/workflows/ci.yml`.
+- No static plaintext passwords or signing keys are stored in `.github/workflows/ci.yml`; missing secrets use per-run values only for the isolated integration-test job.
 - GitHub Actions automatically masks all `secrets.*` values in workflow logs.
 - The dynamically constructed `DATABASE_URL` (which embeds `POSTGRES_PASSWORD`) is explicitly masked with `::add-mask::` before being written to `$GITHUB_ENV`.
 - Workflow steps never print `env`, `DATABASE_URL`, `JWT_SECRET`, or `ADMIN_PASSWORD` to logs.
@@ -139,7 +139,7 @@ docker build -t rockstarz-frontend:ci --build-arg VITE_API_URL=http://localhost:
 
 | Symptom | Likely Cause | Resolution |
 | --- | --- | --- |
-| `Database is uninitialized and superuser password is not specified` or `Missing required GitHub Actions secret` | One or more required secrets (`CI_POSTGRES_PASSWORD`, `CI_JWT_SECRET`, `CI_ADMIN_PASSWORD`) are not set in GitHub Repository Secrets. | Add `CI_POSTGRES_PASSWORD`, `CI_JWT_SECRET`, and `CI_ADMIN_PASSWORD` under **Settings → Secrets and variables → Actions → Secrets**. |
+| `Database is uninitialized and superuser password is not specified` or `Missing API integration test credential` | The workflow could not resolve an integration-test credential, or its fallback environment was overridden. | Check the API integration job's credential environment and configure `CI_POSTGRES_PASSWORD`, `CI_JWT_SECRET`, and `CI_ADMIN_PASSWORD` under **Settings → Secrets and variables → Actions → Secrets** if repository-managed credentials are required. |
 | `ModuleNotFoundError: No module named 'app'` in `backend/` | Running `pytest` directly instead of `python -m pytest`. | Run `python -m pytest` from `backend/` so `.` is added to `sys.path`. |
 | `JWT_SECRET must contain at least 32 bytes` | `CI_JWT_SECRET` secret is shorter than 32 bytes or set to `replace_me`. | Update `CI_JWT_SECRET` in GitHub Secrets to a random string of 32+ bytes. |
 | `DATABASE_URL must use postgresql+psycopg` | Missing `+psycopg` driver scheme in connection string. | Ensure `DATABASE_URL` starts with `postgresql+psycopg://`. |
