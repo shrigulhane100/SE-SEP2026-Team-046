@@ -16,20 +16,21 @@ testing/
 ├── requirements-tester.txt       # Dependencies for API testing
 ├── README.md                     # Tester guide and visual evidence gallery
 ├── images/                       # Execution screenshots and test evidence
-├── api_functional/               # Functional API validation suite (95 tests)
+├── api_functional/               # Functional API validation suite (100 tests)
 │   ├── test_setup_health.py
 │   ├── test_authentication_rbac.py
 │   ├── test_profiles_guidance_areas.py
 │   ├── test_mentor_discovery_matching.py
 │   ├── test_requests_relationships.py
-│   └── test_goals_activities_feedback_notifications.py
+│   ├── test_goals_activities_feedback_notifications.py
+│   └── test_m4_communication_calendar_support.py  # Chat, Meet/Jitsi, .ics, Calendar, Shortlist, Support, CSV exports
 └── api_independent/              # Independent black-box and scenario testing
     ├── postman_results/          # Postman collection & execution records (231 assertions)
     │   ├── rockstarz_api_collection.postman_collection.json
     │   └── README.md
     ├── test_edge_cases_security.py  # SQLi, security, pagination tests
     ├── test_state_transitions.py    # Request/relationship state machines
-    └── scenarios/                   # End-to-end multi-role journeys (206 tests)
+    └── scenarios/                   # End-to-end multi-role journeys (213 tests)
         ├── conftest.py
         ├── helpers.py
         ├── __init__.py
@@ -41,6 +42,7 @@ testing/
         ├── test_requests.py
         ├── test_capacity_and_lifecycle.py
         ├── test_goals_activities_feedback.py
+        ├── test_m4_e2e_workflows.py
         ├── test_notifications.py
         └── test_concurrency_and_journeys.py
 ```
@@ -51,8 +53,8 @@ testing/
 
 ### Prerequisites
 1. PostgreSQL is running with migrations applied (`alembic upgrade head`).
-2. Admin account created (`python -m app.create_admin`).
-3. FastAPI backend server running on `http://127.0.0.1:8000`:
+2. Admin account bootstrapped (`python -m app.seed` or `python -m app.create_admin`).
+3. FastAPI backend server running on `http://127.0.0.1:8000` (with `EMAIL_VERIFICATION_REQUIRED=false` during automated multi-actor test runs so ephemeral test accounts can log in directly):
    ```bash
    uvicorn app.main:create_app --factory --port 8000
    ```
@@ -73,7 +75,7 @@ pytest api_functional/ -v
 # Run independent edge case and state transition tests
 pytest api_independent/test_edge_cases_security.py api_independent/test_state_transitions.py -v
 
-# Run multi-role end-to-end scenarios (206 tests)
+# Run multi-role end-to-end scenarios (213 tests)
 pytest api_independent/scenarios/ -v
 ```
 
@@ -149,3 +151,12 @@ newman run api_independent/postman_results/rockstarz_api_collection.postman_coll
 
 ![Scenario Test Evidence 3](images/scenario_screenshot2.png)
 *Figure 15: Concurrency, capacity limits, and multi-role journeys.*
+
+---
+
+### 3.8 M4.1–M4.6 Communication, Calendar, Verification, Support & E2E Extensions
+
+Additional integration and regression suites added and verified (`323 passed` across `testing/api_functional/` and `testing/api_independent/`):
+- `testing/api_functional/test_m4_communication_calendar_support.py` (`5` tests): participant messaging, Jitsi/Google Calendar/`.ics` session scheduling, unified calendar, student shortlisting, support query lifecycle + `CLOSED` lock, streaming CSV exports, community experiences, forgot/reset password, and multi-admin creation.
+- `testing/api_independent/scenarios/test_m4_e2e_workflows.py` (`4` E2E tests): `ONE_TIME` capacity exemption + auto-completion after first session, closest-upcoming session ordering + 5-min reminder triggers, agenda chat tagging, mentor-only goal/meet controls, 2-way support chat reopen (`RESOLVED -> OPEN`) & `CLOSED` lock, public experience `>= 3.0` filter, and CSV export verification.
+- Updated regression suites (`test_requests.py`, `test_capacity_and_lifecycle.py`, `test_rbac_matrix.py`, `test_goals_activities_feedback.py`, `test_goals_activities_feedback_notifications.py`, `test_state_transitions.py`) validating single active mentor/request enforcement, mentor-only completion vs. student early leave, and mentor-only goal/session scheduling.

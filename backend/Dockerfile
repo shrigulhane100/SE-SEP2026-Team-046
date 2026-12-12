@@ -27,8 +27,9 @@ COPY alembic ./alembic
 COPY app ./app
 COPY entrypoint.sh .
 
-# Ensure entrypoint is executable and app user has ownership
-RUN chmod +x entrypoint.sh && \
+# Ensure entrypoint has Unix LF endings, is executable, and app user has ownership
+RUN sed -i 's/\r$//' entrypoint.sh && \
+    chmod +x entrypoint.sh && \
     chown -R app:app /app /home/app
 
 # Switch to non-root user

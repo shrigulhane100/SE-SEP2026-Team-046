@@ -12,9 +12,9 @@ IITM BS students study online from across India and often have no easy way to re
 - **Mentors** (recent graduates, alumni, industry professionals, researchers, entrepreneurs, faculty) publish expertise, handle requests and guide students.
 - **Admins** (placement team, programme admins) monitor aggregate participation and manage users. They never see private mentoring notes.
 
-Core journey: **Register → Create profile → Discover mentor → Send request → Mentor accepts → Relationship becomes Active → Goals, activities, feedback → Complete.**
+Core journey: **Register → Verify Email (OTP) → Create profile → Discover & shortlist mentor → Send request → Mentor accepts → Relationship becomes Active → Chat, Meet scheduling & Calendar, Goals, Activities, Feedback → Complete.**
 
-This repository contains the React frontend only. It currently runs against a built-in **dummy API** that follows the planned `/api/v1` backend contract.
+> **Integration Status (M4.1–M4.2):** Connected to the live FastAPI + PostgreSQL backend when `VITE_USE_MOCK=false` (with mock fallback preserved cleanly in `src/api/mockServer.js`). See [`docs/frontend/README.md`](README.md) for visual walkthrough screenshots and portal guides.
 
 ---
 
@@ -145,12 +145,12 @@ rock-starz-frontend/
     │   ├── common/         StatCard, StatusBadge, MentorCard, RequestCard, RelationshipCard, States, NotificationBell
     │   └── layout/         PublicLayout, DashboardLayout (collapsible sidebar, topbar)
     └── pages/
-        ├── public/         Landing, Explore, How it works, About
-        ├── auth/           Login, Register
+        ├── public/         Landing, Explore, How it works, About, NotFound
+        ├── auth/           Login, Register, VerifyEmail, ForgotPassword, ResetPassword
         ├── student/        Dashboard, Discover, MentorDetail, Requests, Mentoring, Profile
         ├── mentor/         Dashboard, Inbox, Profile, Feedback
-        ├── admin/          Dashboard, Users, Verification, Monitoring, Guidance, Analytics, charts
-        └── shared/         Relationship, GoalsOverview, Notifications, Settings
+        ├── admin/          Dashboard, Users, Verification, Monitoring, Guidance, Analytics, SupportAdmin, charts
+        └── shared/         Relationship (Chat/Meets/Goals/Activities), CalendarPage, GoalsOverview, Notifications, Support, Settings
 ```
 
 ---
@@ -210,18 +210,10 @@ Note: your documents mention both Flask and FastAPI. Confirm the final backend w
 
 ---
 
-## 12. Known Limitations
+## 12. Evolution Status & M5 Deferrals
 
-- **No real backend.** All data comes from the dummy API and is stored in the browser's localStorage. It is per browser and can be cleared. Use *Settings → Reset demo data* to restore the seed data.
-- **Passwords and tokens are fake** (plain text, `mock-jwt.<id>`). Frontend route guards are UX only; the real backend must enforce RBAC.
-- **Notifications are in-app only** (polled every 20 seconds); no email or push.
-- **No chat or calendar/session scheduling.**
-- Mentor verification only approves or rejects; no document upload.
-- Admin cannot create admin accounts or edit users beyond activate/deactivate.
-- Landing page mentors and testimonials are **sample content**, not real people.
-- No automated tests or CI yet; the bundle is a single chunk (~1 MB, ~295 KB gzip) with no code splitting.
-- Google Fonts need internet access.
-- Accessibility basics are in place (labels, roles, text status) but a full audit has not been done.
+- **Integrated Live Backend Features (M4.1–M4.6):** Real JWT authentication & session revocation, `/verify-email` OTP verification gate, `/forgot-password` & `/reset-password`, avatar & PDF resume uploads, external links + attachments, floating Agenda Chat popup window, mentor-only Meet & Goal/Task scheduling with segmented progress toggle, `ONE_TIME` capacity exemption + auto-complete on session end, single active mentor / single pending request guards, mentor-only completion vs. student early leave, 5-minute/start-time in-site session reminders, Jitsi Meet rooms, `.ics` & 1-click Google Calendar template links, interactive Calendar tab & click navigation, 2-way collapsible support query threads (`CLOSED` lock), streaming CSV exports, `ErrorBoundary`, `NotFound` route, and guidance-area overlap scoring.
+- **Deferred to Milestone 5 (Removed from M4 Build for Simplicity):** Transformer-based semantic matching embeddings, RAG Mentoring Assistant, automated PDF resume skill-gap extraction, and LLM-generated Admin strategy prose.
 
 ---
 

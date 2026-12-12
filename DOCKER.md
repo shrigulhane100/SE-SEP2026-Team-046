@@ -86,7 +86,7 @@ cp .env.example .env
 | `JWT_SECRET` | *(32+ char secret)* | Secret key for signing session JWT tokens |
 | `JWT_EXPIRY_MINUTES`| `60` | JWT token validity in minutes |
 | `FRONTEND_PORT` | `5173` | Host port mapped to Nginx web frontend |
-| `VITE_API_URL` | `http://localhost:8000/api/v1` | Backend API base URL baked into frontend build |
+| `VITE_API_URL` | `/api/v1` | Backend API base URL baked into frontend build (proxied by Nginx to `backend:8000`) |
 | `VITE_USE_MOCK` | `false` | Set to `false` to communicate with the real FastAPI backend |
 
 ---

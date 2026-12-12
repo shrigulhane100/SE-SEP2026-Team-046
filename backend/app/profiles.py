@@ -181,6 +181,10 @@ def save_profile(
             profile.guidance_areas = selected_guidance_areas(db, profile, area_ids)
     if "name" in details:
         account.name = details.pop("name")
+    if "links" in details and details["links"] is None:
+        details.pop("links")
+    if "resume_url" in details and details["resume_url"] is None:
+        details["resume_filename"] = None
     if "academic_level" in details:
         details["level"] = details.pop("academic_level")
     if not student and "education" in details:

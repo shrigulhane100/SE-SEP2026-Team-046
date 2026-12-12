@@ -1,5 +1,7 @@
+import hashlib
+import hmac
 from datetime import UTC, datetime, timedelta
-from secrets import token_urlsafe
+from secrets import randbelow, token_urlsafe
 from uuid import UUID, uuid4
 
 import jwt
@@ -69,3 +71,18 @@ def decode_access_token(token: str, settings: Settings) -> tuple[str, UUID]:
         options={"require": ["sub", "jti", "iat", "exp", "iss", "aud"]},
     )
     return claims["sub"], UUID(claims["jti"])
+
+
+def generate_verification_code() -> str:
+    return f"{randbelow(1_000_000):06d}"
+
+
+def hash_secret_token(raw: str) -> str:
+    return hashlib.sha256(raw.strip().encode("utf-8")).hexdigest()
+
+
+def verify_secret_token(raw: str, stored_hash: str | None) -> bool:
+    if not stored_hash or not raw:
+        return False
+    candidate = hash_secret_token(raw)
+    return hmac.compare_digest(candidate, stored_hash)

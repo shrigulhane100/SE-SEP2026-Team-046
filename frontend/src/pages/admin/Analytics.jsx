@@ -1,29 +1,109 @@
 import { useState } from 'react';
-import { Percent, Clock, Send, Users } from 'lucide-react';
+import { Percent, Clock, Send, Users, Download, Trash2, Star, LifeBuoy } from 'lucide-react';
+import { toast } from 'sonner';
 import { StatCard, StatsGrid } from '../../components/common/Cards';
-import { PageHeader } from '../../components/common/PageHeader';
-import { Tabs } from '../../components/ui';
+import { PageHeader, Section } from '../../components/common/PageHeader';
+import { Button, Card, Tabs } from '../../components/ui';
 import { Load } from '../../components/common/States';
 import { useAsync } from '../../hooks/useAsync';
 import { adminService } from '../../services/adminService';
+import { act, fmtDate } from '../../lib/utils';
 import { ChartCard, HBar, RegistrationsChart, StatusDonut } from './charts';
 
 export default function Analytics() {
-  const [days, setDays] = useState(''); const q = useAsync(() => adminService.stats(days), [days]);
+  const [days, setDays] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const q = useAsync(() => adminService.stats(days), [days]);
+  const expQ = useAsync(adminService.experiences, []);
+
+  const exportCsv = async (kind) => {
+    setExporting(true);
+    try {
+      await adminService.exportCsv(kind);
+      toast.success(`Exported ${kind} CSV.`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <>
-      <PageHeader title="Reports & analytics" sub="Programme-level aggregates. No private notes or conversations." actions={<Tabs value={days} onChange={setDays} tabs={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }, { id: '', label: 'All time' }]} />} />
-      <Load q={q} rows={4}>{(s) => (
-        <div className="grid gap-6">
-          <StatsGrid cols={4}><StatCard label="Requests in period" value={s.totals.total_requests} icon={Send} /><StatCard label="Acceptance rate" value={`${s.acceptance_rate}%`} icon={Percent} /><StatCard label="Avg. response time" value={s.avg_response_hours === null ? '—' : `${s.avg_response_hours}h`} icon={Clock} /><StatCard label="Active relationships" value={s.totals.active_relationships} icon={Users} /></StatsGrid>
-          <div className="grid lg:grid-cols-2 gap-4">
-            <ChartCard title="Request outcomes"><StatusDonut data={s.request_status} /></ChartCard>
-            <ChartCard title="Demand by guidance area"><HBar data={s.demand} /></ChartCard>
-            <ChartCard title="Registrations by month"><RegistrationsChart data={s.registrations} /></ChartCard>
-            <ChartCard title="Mentors by type"><HBar data={s.mentor_types} color="#397F78" /></ChartCard>
+      <PageHeader
+        title="Reports & insights"
+        sub="Programme-level aggregates, supply-demand recruitment insights, and platform feedback."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Tabs value={days} onChange={setDays} tabs={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }, { id: '', label: 'All time' }]} />
+            <Button size="sm" variant="outline" loading={exporting} onClick={() => exportCsv('relationships')}>
+              <Download size={14} /> Export Summary
+            </Button>
           </div>
-          <p className="text-sm text-gray-500">Participation: {s.participation.students_with_request} students have sent requests; {s.participation.mentors_with_mentee} mentors currently have mentees.</p>
-        </div>)}</Load>
+        }
+      />
+
+      <Load q={q} rows={4}>
+        {(s) => (
+          <div className="grid gap-6">
+            <StatsGrid cols={4}>
+              <StatCard label="Requests in period" value={s.totals.total_requests} icon={Send} />
+              <StatCard label="Acceptance rate" value={`${s.acceptance_rate}%`} icon={Percent} />
+              <StatCard label="Avg. response time" value={s.avg_response_hours === null ? '—' : `${s.avg_response_hours}h`} icon={Clock} />
+              <StatCard label="Open support queries" value={s.totals.open_queries ?? 0} icon={LifeBuoy} to="/admin/support" />
+            </StatsGrid>
+            <div className="grid lg:grid-cols-2 gap-4">
+              <ChartCard title="Request outcomes"><StatusDonut data={s.request_status} /></ChartCard>
+              <ChartCard title="Demand by guidance area"><HBar data={s.demand} /></ChartCard>
+              <ChartCard title="Registrations by month"><RegistrationsChart data={s.registrations} /></ChartCard>
+              <ChartCard title="Mentors by type"><HBar data={s.mentor_types} color="#397F78" /></ChartCard>
+            </div>
+            <p className="text-sm text-gray-500">
+              Participation: {s.participation.students_with_request} students have sent requests; {s.participation.mentors_with_mentee} mentors currently have mentees; {s.totals.active_relationships} active relationships.
+            </p>
+          </div>
+        )}
+      </Load>
+
+      <div className="mt-8">
+        <Section title="Platform Experiences (Public & Internal Ratings)">
+          <Load q={expQ} rows={2} className="h-20">
+            {(items) => items.length === 0 ? (
+              <p className="text-sm text-gray-500">No platform experience reviews submitted yet.</p>
+            ) : (
+              <div className="grid gap-3">
+                {items.map((item) => (
+                  <Card key={item.id} className="flex flex-wrap justify-between items-start gap-3">
+                    <div className="text-sm flex-1 min-w-64">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <b>{item.author_name}</b>
+                        <span className="text-xs text-gray-500 capitalize">({item.author_role.toLowerCase()})</span>
+                        <span className="inline-flex items-center gap-1 text-amber-600 font-semibold text-xs">
+                          <Star size={12} fill="currentColor" /> {item.rating} / 5
+                        </span>
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${item.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>
+                          {item.is_published ? 'Published on Landing' : 'Internal only (< 3.0)'}
+                        </span>
+                      </div>
+                      <p className="text-gray-600 mt-1">{item.comment}</p>
+                      <div className="text-xs text-gray-400 mt-1">{fmtDate(item.updated_at)}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="dangerOutline"
+                      onClick={async () => {
+                        if (await act(() => adminService.deleteExperience(item.id), 'Review removed')) expQ.reload();
+                      }}
+                    >
+                      <Trash2 size={14} /> Delete
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </Load>
+        </Section>
+      </div>
     </>
   );
 }

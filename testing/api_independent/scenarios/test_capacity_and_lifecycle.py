@@ -15,7 +15,9 @@ def test_capacity_blocks_accept_and_new_requests_until_slot_freed(new_student, n
     assert ok(m.api.get(f"/requests/{r2['id']}"))["status"] == "PENDING"  # failed accept leaves it pending
     d = ok(s3.api.get(f"/mentors/{m.id}"))
     assert d["active_mentees"] == 1 and d["available"] is False
-    fail(s3.api.post("/requests", {"mentor_id": m.id, "area_id": r1["area_id"], "message": "Please can I have mentoring support?", "type": "ONE_TIME"}), 409, "full capacity")
+    fail(s3.api.post("/requests", {"mentor_id": m.id, "area_id": r1["area_id"], "message": "Please can I have long-term mentoring?", "type": "LONG_TERM"}), 409, "full capacity")
+    # ONE_TIME conversation request is exempt from long-term max_mentees capacity
+    assert ok(s3.api.post("/requests", {"mentor_id": m.id, "area_id": r1["area_id"], "message": "Quick one-time chat about interviews?", "type": "ONE_TIME"}), 201)["status"] == "PENDING"
     assert m.id not in [x["id"] for x in ok(s3.api.get("/mentors", params={"availability": "available", "q": m.name}))]
     ok(m.api.patch(f"/relationships/{rel['id']}/status", {"status": "COMPLETED"}))   # frees the slot
     assert ok(s3.api.get(f"/mentors/{m.id}"))["available"] is True
@@ -54,17 +56,18 @@ def test_status_transitions_for_student_and_mentor(active_pair):
     assert ok(s.api.patch(path, {"status": "PAUSED"}))["status"] == "PAUSED"           # student pauses
     fail(m.api.patch(path, {"status": "PAUSED"}), 409, "invalid")                      # same status
     assert ok(m.api.patch(path, {"status": "ACTIVE"}))["status"] == "ACTIVE"           # mentor resumes
-    out = ok(s.api.patch(path, {"status": "COMPLETED"}))
+    fail(s.api.patch(path, {"status": "COMPLETED"}), 403)                                # only mentor can complete
+    out = ok(m.api.patch(path, {"status": "COMPLETED"}))
     assert out["status"] == "COMPLETED" and out["ended_at"]
     for target in ("ACTIVE", "PAUSED", "CLOSED", "COMPLETED"):
         fail(m.api.patch(path, {"status": target}), 409, "invalid")                    # terminal state
 
 
-def test_only_mentor_can_close(active_pair):
+def test_only_mentor_can_complete_and_student_can_leave(active_pair):
     s, m, req, rel = active_pair()
     path = f"/relationships/{rel['id']}/status"
-    fail(s.api.patch(path, {"status": "CLOSED"}), 403, "only the mentor")
-    out = ok(m.api.patch(path, {"status": "CLOSED"}))
+    fail(s.api.patch(path, {"status": "COMPLETED"}), 403, "only the mentor")
+    out = ok(s.api.patch(path, {"status": "CLOSED"}))
     assert out["status"] == "CLOSED" and out["ended_at"]
 
 

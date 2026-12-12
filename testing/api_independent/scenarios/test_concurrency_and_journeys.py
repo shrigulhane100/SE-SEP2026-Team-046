@@ -56,13 +56,14 @@ def test_FULL_JOURNEY_all_roles(anon, admin, areas, new_student, new_mentor):
     step(7, "Mentor accepts -> relationship ACTIVE, mentor now at capacity")
     rel = ok(men.api.post(f"/requests/{req['id']}/accept"))["relationship"]
     assert ok(stu.api.get(f"/mentors/{men.id}"))["available"] is False
-    step(8, "Both set goals and log activities")
+    step(8, "Mentor sets goals and both log activities")
     ok(men.api.post(f"/relationships/{rel['id']}/goals", {"title": "Resume"}), 201)
-    gid = ok(stu.api.post(f"/relationships/{rel['id']}/goals", {"title": "Mock interviews"}), 201)["goals"][-1]["id"]
+    gid = ok(men.api.post(f"/relationships/{rel['id']}/goals", {"title": "Mock interviews"}), 201)["goals"][-1]["id"]
+    fail(stu.api.post(f"/relationships/{rel['id']}/goals", {"title": "Student goal"}), 403)
     ok(men.api.post(f"/relationships/{rel['id']}/activities", {"activity_type": "RESUME_REVIEW", "notes": "Reviewed"}), 201)
-    step(9, "Student pauses then resumes; completes a goal")
+    step(9, "Student pauses then mentor resumes and marks a goal DONE")
     ok(stu.api.patch(f"/relationships/{rel['id']}/status", {"status": "PAUSED"})); ok(men.api.patch(f"/relationships/{rel['id']}/status", {"status": "ACTIVE"}))
-    assert ok(stu.api.patch(f"/goals/{gid}", {"status": "DONE"}))["progress"] == 50
+    assert ok(men.api.patch(f"/goals/{gid}", {"status": "DONE"}))["progress"] == 50
     step(10, "Mentoring completes; both leave feedback")
     ok(men.api.patch(f"/relationships/{rel['id']}/status", {"status": "COMPLETED"}))
     ok(stu.api.post(f"/relationships/{rel['id']}/feedback", {"rating": 5, "comments": "Great"})); ok(men.api.post(f"/relationships/{rel['id']}/feedback", {"rating": 4}))

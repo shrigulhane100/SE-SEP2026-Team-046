@@ -39,6 +39,18 @@ During independent testing, minor informational items and environment observatio
 
 ## 3. Retest & Regression Summary
 
-- **Regression Cycles:** 3 complete test passes (Unit, Functional API + Postman, and E2E Scenarios).
+- **Regression Cycles:** 3 complete Sprint 1 test passes + M4.1/M4.2/M4.6 integration & E2E passes.
 - **Flakiness Assessment:** 0 flaky tests detected. Concurrent race condition tests (`test_simultaneous_accepts_never_overbook_a_mentor`, `test_simultaneous_duplicate_requests_create_only_one`) consistently yielded deterministic results.
-- **Defect Acceptance:** Backend meets all functional and non-functional acceptance criteria with zero unresolved defects.
+- **Defect Acceptance:** Backend and integrated frontend meet all functional and non-functional acceptance criteria with zero unresolved defects locally (M4.5 deployed workflow verification pending AWS provisioning).
+
+---
+
+## 4. Milestone 4.1, 4.2 & 4.6 Defects Found, Resolved & Retested (Dec 2026)
+
+| ID | Defect / Issue Found | Root Cause | Resolution & Retest Evidence | Status |
+|---|---|---|---|---|
+| **D-M4-01** | FastAPI OpenAPI emitted `Duplicate Operation ID upload_support_attachment...` warning | `upload_support_attachment` (`/support/attachments`) was defined twice in `backend/app/integration.py` | Removed duplicate route handler; verified `72` OpenAPI paths with `0` duplicate `operationId` warnings | **RESOLVED & VERIFIED** |
+| **D-M4-02** | Replies to a `CLOSED` support query could still re-open/append messages | Backend and UI allowed follow-up messages when `status == CLOSED` | Enforced `409 Conflict` for `CLOSED` queries (`reply_support_query`), kept `RESOLVED -> OPEN` on user reply, and locked reply form in UI (`test_support_chat_reopen_on_resolved_and_lock_on_closed`) | **RESOLVED & VERIFIED** |
+| **D-M4-03** | Calendar tab switches left month grid unchanged; local day cells shifted by UTC offset; grid pills did not navigate | `CalendarPage.jsx` filtered `events` instead of `filtered` for grid cells, used `.toISOString().slice(0, 10)`, and rendered plain `<div>` pills | Filtered both grid & list across 4 tabs, switched to `localDayKey`, and linked grid pills & event titles directly to mentoring workspaces / request pages | **RESOLVED & VERIFIED** |
+| **D-M4-04** | Branded HTML email card rendered left-aligned inside Gmail outer frame | Outer wrapper lacked `margin: 0 auto` on inner `600px` table | Centered layout cleanly (`margin:0 auto`, `align="center"`, brand violet `#6558B8` / `#EAE5FA` palette, inline `cid:rockstarz-logo`, admin footer) | **RESOLVED & VERIFIED** |
+| **D-M4-05** | Rule gaps: students could send concurrent pending requests, add goals/schedule meets, complete relationships, and `ONE_TIME` behaved identically to `LONG_TERM` | Missing cross-mentor pending check, open relationship guard, role checks on `create_goal`/`create_session`/`COMPLETED`, and `MentoringType` specialization | Implemented all guards in `mentoring.py`, `mentoring_capacity.py`, `engagement.py`, `communication.py`, and frontend UI; verified by `72` unit tests + `323` live PostgreSQL E2E tests | **RESOLVED & VERIFIED** |

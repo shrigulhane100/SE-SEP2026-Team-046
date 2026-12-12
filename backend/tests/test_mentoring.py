@@ -14,6 +14,8 @@ from app.models import (
     MentoringRelationship,
     MentoringRequest,
     MentoringType,
+    MentorProfile,
+    MentorVerification,
     RelationshipStatus,
     RequestStatus,
     User,
@@ -116,7 +118,7 @@ def test_completed_relationship_cannot_be_reopened(api, request_record):
     db.commit.assert_not_called()
 
 
-def test_student_cannot_close_relationship(api, request_record):
+def test_student_cannot_complete_relationship(api, request_record):
     client, db, _ = api
     db.scalar.return_value = MentoringRelationship(
         relationship_id=10,
@@ -126,7 +128,154 @@ def test_student_cannot_close_relationship(api, request_record):
         started_at=request_record.created_at,
     )
     response = client.patch(
-        "/api/v1/relationships/10/status", json={"status": "CLOSED"}
+        "/api/v1/relationships/10/status", json={"status": "COMPLETED"}
     )
     assert response.status_code == 403
     db.commit.assert_not_called()
+
+
+def test_student_can_leave_relationship(api, request_record):
+    client, db, _ = api
+    rel = MentoringRelationship(
+        relationship_id=10,
+        request_id=7,
+        request=request_record,
+        status=RelationshipStatus.ACTIVE,
+        started_at=request_record.created_at,
+    )
+    db.scalar.return_value = rel
+    response = client.patch(
+        "/api/v1/relationships/10/status", json={"status": "CLOSED"}
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "CLOSED"
+    assert rel.ended_at is not None
+    db.commit.assert_called_once()
+
+
+def _mentor_profile(mentor_id: int = 2) -> MentorProfile:
+    return MentorProfile(
+        profile_id=20,
+        user_id=mentor_id,
+        mentor_type="Industry",
+        current_role="Engineer",
+        organisation="Acme",
+        industry="Tech",
+        experience_years=5,
+        bio="Mentoring",
+        skills=[],
+        max_mentees=3,
+        is_accepting=True,
+        verification_status=MentorVerification.VERIFIED,
+    )
+
+
+def test_student_cannot_request_second_mentor_while_pending_another(api):
+    client, db, _ = api
+    db.scalars.return_value = []
+    db.scalar.side_effect = [
+        3,
+        _mentor_profile(3),
+        0,
+        GuidanceArea(area_id=5, name="Career Clarity", is_active=True),
+        None,  # no open mentoring relationship
+        2,     # existing PENDING request to mentor 2
+    ]
+    response = client.post(
+        "/api/v1/requests",
+        json={
+            "mentor_id": 3,
+            "area_id": 5,
+            "message": "Looking for mentoring advice on career planning.",
+            "type": "LONG_TERM",
+        },
+    )
+    assert response.status_code == 409
+    assert "pending request to another mentor" in response.json()["detail"].lower()
+    db.add.assert_not_called()
+
+
+def test_student_with_active_mentor_cannot_send_new_request(api):
+    client, db, _ = api
+    db.scalars.return_value = []
+    db.scalar.side_effect = [
+        3,
+        _mentor_profile(3),
+        0,
+        GuidanceArea(area_id=5, name="Career Clarity", is_active=True),
+        10,  # existing ACTIVE or PAUSED relationship_id
+    ]
+    response = client.post(
+        "/api/v1/requests",
+        json={
+            "mentor_id": 3,
+            "area_id": 5,
+            "message": "Looking for mentoring advice on career planning.",
+            "type": "LONG_TERM",
+        },
+    )
+    assert response.status_code == 409
+    assert "already have an active mentor" in response.json()["detail"].lower()
+    db.add.assert_not_called()
+
+
+def test_mentor_cannot_accept_if_student_already_has_active_mentor(api, request_record):
+    client, db, user = api
+    user.user_id = 2
+    user.role = UserRole.MENTOR
+    db.scalars.return_value = []
+    db.scalar.side_effect = [
+        1,                   # student_id from MentoringRequest
+        2,                   # lock_mentor account
+        _mentor_profile(2),  # lock_mentor profile
+        request_record,      # pending_request
+        0,                   # occupied mentees
+        10,                  # student's existing ACTIVE relationship_id
+    ]
+    response = client.post("/api/v1/requests/7/accept")
+    assert response.status_code == 409
+    assert "already has an active mentor" in response.json()["detail"].lower()
+    db.commit.assert_not_called()
+
+
+def test_long_term_request_blocked_at_full_capacity_while_one_time_allowed(api):
+    client, db, _ = api
+    db.scalars.return_value = []
+    full_profile = _mentor_profile(3)
+    full_profile.max_mentees = 1
+
+    # LONG_TERM hits full capacity -> 409
+    db.scalar.side_effect = [
+        3,
+        full_profile,
+        1,  # 1 occupied LONG_TERM slot >= max_mentees(1)
+    ]
+    lt_resp = client.post(
+        "/api/v1/requests",
+        json={
+            "mentor_id": 3,
+            "area_id": 5,
+            "message": "Seeking long term mentoring across interviews.",
+            "type": "LONG_TERM",
+        },
+    )
+    assert lt_resp.status_code == 409
+    assert "full capacity" in lt_resp.json()["detail"].lower()
+
+    # ONE_TIME bypasses occupied capacity check (still validates offered area & student checks)
+    db.scalar.side_effect = [
+        3,
+        full_profile,
+        None,  # offered_area missing -> proves check_capacity was skipped for ONE_TIME
+    ]
+    ot_resp = client.post(
+        "/api/v1/requests",
+        json={
+            "mentor_id": 3,
+            "area_id": 5,
+            "message": "Quick one-time portfolio check before Friday.",
+            "type": "ONE_TIME",
+        },
+    )
+    assert ot_resp.status_code == 422
+    assert "guidance area" in ot_resp.json()["detail"].lower()

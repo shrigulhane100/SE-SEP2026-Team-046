@@ -230,6 +230,15 @@ Database migrations reside in `backend/alembic/versions/` and guarantee determin
 | **`0003`** | `complete_profile_fields` | Adds secondary profile attributes: LinkedIn URLs, JSON skills arrays, academic level definitions, and communication preferences. |
 | **`0004`** | `add_mentoring_requests_and_relationships` | Adds `mentoring_requests` and `mentoring_relationships` with state transition enums and 48-hour expiration timestamping. |
 | **`0005`** | `add_mentoring_engagement` | Implements collaborative engagement entities: `goals`, `activities`, `feedback` (1-5 star rating enforcement), and user `notifications`. |
+| **`0006`** | `add_reports` | Adds advice/conduct `reports` moderation workflow linked to relationships and admin review tracking. |
+| **`0007`** | `add_experiences` | Adds community `experiences` table for logged-in student/mentor platform ratings (`> 3/5` public showcase) and admin moderation. |
+| **`0008`** | `add_profile_media_and_links` | Adds `uploaded_files` (DB-stored avatars & resumes), `career_stage`, `links` JSONB arrays, mentor `preferred_modes`, and `availability_slots`. |
+| **`0009`** | `communication_verification_and_issues` | Adds `student_shortlists`, `relationship_messages` (chat), `mentoring_sessions` (Meet/notes), `support_queries` (helpdesk), email OTP / reset columns, and calendar link metadata. |
+| **`0010`** | `widen_notification_columns` | Widens `notifications.notification_type` and `notifications.reference_type` to `VARCHAR(50)` for communication, session, and support notifications. |
+| **`0011`** | `add_support_query_chat_and_attachments` | Adds `support_query_messages` table for 2-way query threads and attachment URL/label fields on queries and messages. |
+
+![Updated M4 PostgreSQL Schema ERD](images/erd-m4-updated.png)
+*Figure 1: Updated PostgreSQL ERD showing `relationship_messages`, `mentoring_sessions`, `support_queries`, `support_query_messages`, `student_shortlists`, `uploaded_files`, and `experiences`.*
 
 ---
 

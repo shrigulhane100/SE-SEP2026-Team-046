@@ -2,11 +2,12 @@ import { forwardRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Loader2 } from 'lucide-react';
 import { cn, label } from '../../lib/utils';
+import { resolveMediaUrl } from '../../api/client';
 
 export const Button = ({ variant = 'primary', size = 'md', loading, className, children, disabled, ...p }) => {
   const v = { primary: 'bg-brand text-white hover:bg-indigo2', accent: 'bg-accent text-white hover:opacity-90', outline: 'border border-brand/40 text-brand hover:bg-pale', ghost: 'text-indigo2 hover:bg-pale', success: 'bg-emerald-600 text-white hover:bg-emerald-700', danger: 'bg-red-600 text-white hover:bg-red-700', dangerOutline: 'border border-red-300 text-red-700 hover:bg-red-50' }[variant];
   const s = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4 text-sm', lg: 'h-12 px-6 text-base' }[size];
-  return <button type="button" disabled={disabled || loading} className={cn('inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav', v, s, className)} {...p}>{loading && <Loader2 size={16} className="animate-spin" />}{children}</button>;
+  return <button type="button" disabled={disabled || loading} className={cn('inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lav', v, s, className)} {...p}>{loading && <Loader2 size={16} className="animate-spin" />}{children}</button>;
 };
 export const Card = ({ className, children, ...p }) => <div className={cn('bg-white rounded-card border border-black/5 shadow-soft p-5', className)} {...p}>{children}</div>;
 export const Field = ({ label: l, error, hint, children, className }) => (
@@ -26,7 +27,18 @@ export const Progress = ({ value = 0, className }) => (
 );
 export const Tag = ({ children, className }) => <span className={cn('inline-block px-2.5 py-1 rounded-full bg-pale text-brand text-xs font-medium', className)}>{children}</span>;
 const hues = ['#8274D8', '#397F78', '#435A79', '#E7A17C', '#6558B8'];
-export const Avatar = ({ name = '?', size = 44, className }) => {
+export const Avatar = ({ name = '?', src, size = 44, className }) => {
+  const url = resolveMediaUrl(src);
+  if (url) {
+    return (
+      <img
+        src={url}
+        alt={name}
+        className={cn('rounded-full object-cover shrink-0 border border-black/10 bg-pale', className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const i = [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % hues.length;
   return <div className={cn('rounded-full text-white font-head font-bold flex items-center justify-center shrink-0', className)} style={{ width: size, height: size, background: hues[i], fontSize: size / 2.6 }} aria-hidden>{name.split(' ').filter((w) => !/^dr\.?$/i.test(w)).slice(0, 2).map((w) => w[0]).join('')}</div>;
 };

@@ -13,12 +13,14 @@ def rel(api, admin, areas):
 
 def test_goal_create_update(api, rel):
     p = f"/relationships/{rel['id']}/goals"
-    r = rec("add goal", "POST /relationships/{id}/goals", "title", 201, api.call("POST", p, rel["s"]["token"], json={"title": "Mock interview", "target_date": "2030-01-01"}))
+    rec("student goal blocked", "POST /relationships/{id}/goals", "student forbidden", 403, api.call("POST", p, rel["s"]["token"], json={"title": "Mock interview"}))
+    r = rec("add goal", "POST /relationships/{id}/goals", "title", 201, api.call("POST", p, rel["m"]["token"], json={"title": "Mock interview", "target_date": "2030-01-01"}))
     g = r.json()["goals"][0]; assert g["status"] == "TODO" and r.json()["progress"] == 0
     rec("goal by mentor", "POST /relationships/{id}/goals", "mentor", 201, api.call("POST", p, rel["m"]["token"], json={"title": "Resume"}))
     r = rec("goal done", "PATCH /goals/{id}", "DONE", 200, api.call("PATCH", f"/goals/{g['id']}", rel["m"]["token"], json={"status": "DONE"}))
     assert r.json()["progress"] == 50
-    rec("goal rename", "PATCH /goals/{id}", "title", 200, api.call("PATCH", f"/goals/{g['id']}", rel["s"]["token"], json={"title": "New"}))
+    rec("goal update student blocked", "PATCH /goals/{id}", "by student", 403, api.call("PATCH", f"/goals/{g['id']}", rel["s"]["token"], json={"status": "IN_PROGRESS"}))
+    rec("goal rename", "PATCH /goals/{id}", "title", 200, api.call("PATCH", f"/goals/{g['id']}", rel["m"]["token"], json={"title": "New"}))
 
 
 @pytest.mark.parametrize("label,body", [
@@ -26,23 +28,23 @@ def test_goal_create_update(api, rel):
     ("bad date", {"title": "a", "target_date": "31-12-2030"}), ("extra field", {"title": "a", "x": 1}), ("no body", {}),
 ])
 def test_goal_validation(api, rel, label, body):
-    rec(f"goal {label}", "POST /relationships/{id}/goals", label, 422, api.call("POST", f"/relationships/{rel['id']}/goals", rel["s"]["token"], json=body))
+    rec(f"goal {label}", "POST /relationships/{id}/goals", label, 422, api.call("POST", f"/relationships/{rel['id']}/goals", rel["m"]["token"], json=body))
 
 
 def test_goal_update_validation(api, rel):
-    gid = api.call("POST", f"/relationships/{rel['id']}/goals", rel["s"]["token"], json={"title": "g"}).json()["goals"][0]["id"]
+    gid = api.call("POST", f"/relationships/{rel['id']}/goals", rel["m"]["token"], json={"title": "g"}).json()["goals"][0]["id"]
     for label, body in [("bad status", {"status": "FINISHED"}), ("null status", {"status": None}), ("null title", {"title": None})]:
-        rec(f"goal update {label}", "PATCH /goals/{id}", label, 422, api.call("PATCH", f"/goals/{gid}", rel["s"]["token"], json=body))
-    rec("goal stranger", "PATCH /goals/{id}", "other user", 404, api.call("PATCH", f"/goals/{gid}", register(api, "STUDENT")["token"], json={"status": "DONE"}))
-    rec("goal missing", "PATCH /goals/{id}", 99999999, 404, api.call("PATCH", "/goals/99999999", rel["s"]["token"], json={"status": "DONE"}))
+        rec(f"goal update {label}", "PATCH /goals/{id}", label, 422, api.call("PATCH", f"/goals/{gid}", rel["m"]["token"], json=body))
+    rec("goal stranger", "PATCH /goals/{id}", "other mentor", 404, api.call("PATCH", f"/goals/{gid}", register(api, "MENTOR")["token"], json={"status": "DONE"}))
+    rec("goal missing", "PATCH /goals/{id}", 99999999, 404, api.call("PATCH", "/goals/99999999", rel["m"]["token"], json={"status": "DONE"}))
 
 
 def test_engagement_rbac(api, rel, admin):
     p = f"/relationships/{rel['id']}/goals"
     rec("goal anon", "POST goals", "-", 401, api.call("POST", p, json={"title": "a"}))
-    rec("goal stranger", "POST goals", "stranger", 404, api.call("POST", p, register(api, "STUDENT")["token"], json={"title": "a"}))
+    rec("goal stranger", "POST goals", "stranger", 404, api.call("POST", p, register(api, "MENTOR")["token"], json={"title": "a"}))
     rec("goal admin", "POST goals", "admin", (403, 404), api.call("POST", p, admin["token"], json={"title": "a"}))
-    rec("goal missing rel", "POST goals", 99999999, 404, api.call("POST", "/relationships/99999999/goals", rel["s"]["token"], json={"title": "a"}))
+    rec("goal missing rel", "POST goals", 99999999, 404, api.call("POST", "/relationships/99999999/goals", rel["m"]["token"], json={"title": "a"}))
 
 
 def test_activities(api, rel):

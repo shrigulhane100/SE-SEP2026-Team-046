@@ -8,22 +8,22 @@ ACTIVITY_TYPES = ["MEETING", "RESUME_REVIEW", "MOCK_INTERVIEW", "CHECK_IN", "OTH
 today = lambda: datetime.now(UTC).date()
 
 
-def test_goals_created_by_both_roles_with_progress(active_pair):
+def test_goals_created_and_managed_by_mentor_with_progress(active_pair):
     s, m, req, rel = active_pair()
     base = f"/relationships/{rel['id']}/goals"
+    fail(s.api.post(base, {"title": "Student goal"}), 403)
     r = ok(m.api.post(base, {"title": "  Mock interview x3  ", "target_date": str(today() + timedelta(days=30))}), 201)
     g1 = r["goals"][0]
     assert g1["title"] == "Mock interview x3" and g1["status"] == "TODO" and g1["created_by"] == m.id and g1["created_by_name"] == m.name and r["progress"] == 0
-    r = ok(s.api.post(base, {"title": "Update resume"}), 201)
+    r = ok(m.api.post(base, {"title": "Update resume"}), 201)
     g2 = next(g for g in r["goals"] if g["title"] == "Update resume")
-    assert g2["created_by"] == s.id and g2["target_date"] is None
-    r = ok(s.api.patch(f"/goals/{g1['id']}", {"status": "IN_PROGRESS"}))
-    assert r["progress"] == 0
+    assert g2["created_by"] == m.id and g2["target_date"] is None
+    fail(s.api.patch(f"/goals/{g1['id']}", {"status": "IN_PROGRESS"}), 403)
     r = ok(m.api.patch(f"/goals/{g1['id']}", {"status": "DONE"}))
     assert r["progress"] == 50
     r = ok(m.api.patch(f"/goals/{g2['id']}", {"status": "DONE", "title": "Resume updated"}))
     assert r["progress"] == 100 and {g["title"] for g in r["goals"]} == {"Mock interview x3", "Resume updated"}
-    r = ok(s.api.patch(f"/goals/{g2['id']}", {"status": "TODO"}))
+    r = ok(m.api.patch(f"/goals/{g2['id']}", {"status": "TODO"}))
     assert r["progress"] == 50                                         # moving back lowers progress
     assert ok(s.api.get(f"/relationships/{rel['id']}"))["progress"] == 50
 
@@ -31,23 +31,23 @@ def test_goals_created_by_both_roles_with_progress(active_pair):
 @pytest.mark.parametrize("body", [{}, {"title": ""}, {"title": "   "}, {"title": "x" * 201}, {"title": "ok", "target_date": "tomorrow"}, {"title": "ok", "x": 1}])
 def test_goal_create_validation(active_pair, body):
     s, m, req, rel = active_pair()
-    fail(s.api.post(f"/relationships/{rel['id']}/goals", body), 422)
+    fail(m.api.post(f"/relationships/{rel['id']}/goals", body), 422)
 
 
 @pytest.mark.parametrize("body", [{"status": "NOPE"}, {"status": None}, {"title": None}, {"title": ""}, {"x": 1}])
 def test_goal_update_validation(active_pair, body):
     s, m, req, rel = active_pair()
-    gid = ok(s.api.post(f"/relationships/{rel['id']}/goals", {"title": "A goal"}), 201)["goals"][0]["id"]
-    fail(s.api.patch(f"/goals/{gid}", body), 422)
+    gid = ok(m.api.post(f"/relationships/{rel['id']}/goals", {"title": "A goal"}), 201)["goals"][0]["id"]
+    fail(m.api.patch(f"/goals/{gid}", body), 422)
 
 
 def test_goal_access_control(active_pair, new_student, new_mentor):
     s, m, req, rel = active_pair()
-    gid = ok(s.api.post(f"/relationships/{rel['id']}/goals", {"title": "Private goal"}), 201)["goals"][0]["id"]
-    for stranger in (new_student(), new_mentor()):
-        fail(stranger.api.patch(f"/goals/{gid}", {"status": "DONE"}), 404)
-        fail(stranger.api.post(f"/relationships/{rel['id']}/goals", {"title": "Hack"}), 404)
-    fail(s.api.patch("/goals/999999", {"status": "DONE"}), 404)
+    gid = ok(m.api.post(f"/relationships/{rel['id']}/goals", {"title": "Private goal"}), 201)["goals"][0]["id"]
+    fail(new_student().api.patch(f"/goals/{gid}", {"status": "DONE"}), 403)
+    fail(new_mentor().api.patch(f"/goals/{gid}", {"status": "DONE"}), 404)
+    fail(new_mentor().api.post(f"/relationships/{rel['id']}/goals", {"title": "Hack"}), 404)
+    fail(m.api.patch("/goals/999999", {"status": "DONE"}), 404)
 
 
 @pytest.mark.parametrize("atype", ACTIVITY_TYPES)
@@ -97,9 +97,9 @@ def test_feedback_lists_for_student_and_mentor(new_student, new_mentor, send_req
 def test_completed_and_closed_relationships_are_read_only_except_feedback(active_pair):
     for final in ("COMPLETED", "CLOSED"):
         s, m, req, rel = active_pair()
-        gid = ok(s.api.post(f"/relationships/{rel['id']}/goals", {"title": "Before ending"}), 201)["goals"][0]["id"]
+        gid = ok(m.api.post(f"/relationships/{rel['id']}/goals", {"title": "Before ending"}), 201)["goals"][0]["id"]
         ok(m.api.patch(f"/relationships/{rel['id']}/status", {"status": final}))
-        fail(s.api.post(f"/relationships/{rel['id']}/goals", {"title": "Too late"}), 409, "no longer open")
+        fail(m.api.post(f"/relationships/{rel['id']}/goals", {"title": "Too late"}), 409, "no longer open")
         fail(m.api.patch(f"/goals/{gid}", {"status": "DONE"}), 409, "no longer open")
         fail(m.api.post(f"/relationships/{rel['id']}/activities", {"activity_type": "OTHER", "notes": "late"}), 409, "no longer open")
         assert ok(s.api.post(f"/relationships/{rel['id']}/feedback", {"rating": 5, "comments": "Thanks"}))["feedback"][0]["rating"] == 5   # still allowed
@@ -108,7 +108,7 @@ def test_completed_and_closed_relationships_are_read_only_except_feedback(active
 def test_paused_relationship_still_allows_goals_and_activities(active_pair):
     s, m, req, rel = active_pair()
     ok(s.api.patch(f"/relationships/{rel['id']}/status", {"status": "PAUSED"}))
-    ok(s.api.post(f"/relationships/{rel['id']}/goals", {"title": "While paused"}), 201)
+    ok(m.api.post(f"/relationships/{rel['id']}/goals", {"title": "While paused"}), 201)
     ok(m.api.post(f"/relationships/{rel['id']}/activities", {"activity_type": "CHECK_IN", "notes": "Checking in"}), 201)
 
 

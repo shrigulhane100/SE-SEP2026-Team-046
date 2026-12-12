@@ -4,8 +4,9 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import App from './App';
 import { AuthProvider } from './contexts/AuthContext';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import './index.css';
 
 createRoot(document.getElementById('root')).render(
-  <StrictMode><BrowserRouter><AuthProvider><App /><Toaster position="top-right" richColors closeButton /></AuthProvider></BrowserRouter></StrictMode>
+  <StrictMode><ErrorBoundary><BrowserRouter><AuthProvider><App /><Toaster position="top-right" richColors closeButton /></AuthProvider></BrowserRouter></ErrorBoundary></StrictMode>
 );

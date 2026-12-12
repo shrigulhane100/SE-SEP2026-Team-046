@@ -203,8 +203,26 @@ Retrieves in-app event notifications and updates read status.
 ### 2.7 Administration Portal
 
 - `GET /admin/users`: User search and role filtering.
+- `POST /admin/users`: Create another verified Administrator / Programme Staff account (`PROGRAMME_ADMIN`, `PROGRAMME_COORDINATOR`, `PLACEMENT_TEAM`, `FACULTY_ADVISOR`, `SYSTEM_ADMIN`).
 - `GET /admin/guidance-areas`: Complete guidance area catalog (including deactivated).
 - `POST /admin/guidance-areas`: Creates new guidance area.
 - `PATCH /admin/guidance-areas/{id}`: Renames or deactivates guidance area.
 - `GET /admin/mentor-verifications`: Lists pending mentor verification submissions.
 - `POST /admin/mentors/{id}/verify`: Approves or rejects mentor verification (`{"is_verified": true}`).
+- `GET /admin/exports/{kind}`: Non-blocking streaming CSV export (`users`, `requests`, `relationships`, `guidance-areas`, `support-queries`).
+
+---
+
+### 2.8 Email Verification, Password Reset, Communication & Calendar Sync (M4.1–M4.2)
+
+- `POST /auth/send-verification` & `POST /auth/verify-email`: Authenticated 6-digit email OTP verification flow.
+- `POST /auth/request-verification-code` & `POST /auth/verify-email-code`: Pre-login email OTP request and verification issuing a Bearer JWT upon verification.
+- `POST /auth/forgot-password` & `POST /auth/reset-password`: Time-limited token email recovery and session revocation.
+- `GET /meta`: Reference metadata (`career_stages`, `mentoring_modes`, `industries`, `activity_types`, `staff_types`, `contact_email`, `email_verification_required`).
+- `GET /shortlist`, `POST /shortlist/{mentor_id}`, `DELETE /shortlist/{mentor_id}`: Student mentor shortlist (`201 Created` on add).
+- `GET /relationships/{id}/messages` & `POST /relationships/{id}/messages`: Persistent in-app participant chat + attachment links.
+- `GET /relationships/{id}/sessions`, `POST /relationships/{id}/sessions` *(Mentor-only)*, `PATCH /sessions/{id}`, `GET /sessions/{id}/ics`: Scheduled meets (`VIDEO`, `CALL`, `CHAT`) ordered closest-upcoming first → past reverse, auto Jitsi URL fallback, 1-click Google Calendar template link, collaborative notes (`create_goal_title` mentor-only), auto-completion of `ONE_TIME` relationships when first session finishes, and RFC-5545 `.ics` download.
+- `GET /calendar/events`: Chronological calendar feed combining sessions, goal due dates, logged activities, and request expiries (closest-upcoming first).
+- `POST /notifications/session-reminders`: Checks upcoming/live sessions for the signed-in user and emits deduplicated 5-minute-before and at-start in-site reminders.
+- `POST /support/attachments`, `POST /support/queries`, `GET /support/queries/me`, `POST /support/queries/{id}/messages`, `GET /admin/support/queries`, `PATCH /admin/support/queries/{id}`: 2-way helpdesk ticket thread with image/PDF attachments (`RESOLVED` reopens on user reply; `CLOSED` locks replies with `409`).
+- **Role & Request Rules (M4.2/M4.6):** Students hold at most 1 `PENDING` request across all mentors and 1 open (`ACTIVE`/`PAUSED`) mentor; `ONE_TIME` conversations are exempt from `max_mentees` slots; only Mentors can schedule meets/goals, update goal statuses, or mark `COMPLETED` (while Students can leave early via `CLOSED`).

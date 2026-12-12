@@ -66,6 +66,8 @@ def relationship(api):
 
 def test_updating_goal_recalculates_relationship_progress(api, relationship):
     client, db, student = api
+    mentor = relationship.request.mentor
+    client.app.dependency_overrides[get_current_user] = lambda: mentor
     db.scalar.side_effect = [10, relationship]
     relationship.goals = [
         Goal(
@@ -88,8 +90,25 @@ def test_updating_goal_recalculates_relationship_progress(api, relationship):
     db.commit.assert_called_once()
 
 
+def test_student_cannot_change_goal_status(api, relationship):
+    client, db, student = api
+    response = client.patch("/api/v1/goals/8", json={"status": "DONE"})
+
+    assert response.status_code == 403
+    db.commit.assert_not_called()
+
+
+def test_student_cannot_create_goal(api, relationship):
+    client, db, _ = api
+    response = client.post("/api/v1/relationships/10/goals", json={"title": "Self goal"})
+    assert response.status_code == 403
+    db.commit.assert_not_called()
+
+
 def test_goal_cannot_be_created_on_completed_relationship(api, relationship):
     client, db, _ = api
+    mentor = relationship.request.mentor
+    client.app.dependency_overrides[get_current_user] = lambda: mentor
     relationship.status = RelationshipStatus.COMPLETED
     db.scalar.return_value = relationship
 

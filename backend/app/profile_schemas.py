@@ -25,6 +25,24 @@ AreaName = Annotated[
 ]
 
 
+class ProfileLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+    ]
+    url: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)
+    ]
+
+    @field_validator("url")
+    @classmethod
+    def validate_http_url(cls, value: str) -> str:
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("Link URL must start with http:// or https://")
+        return value
+
+
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -32,6 +50,22 @@ class ProfileUpdate(BaseModel):
     education: LongText | None = None
     skills: list[Tag] = Field(default_factory=list, max_length=30)
     area_ids: list[AreaId] = Field(default_factory=list, max_length=50)
+    resume_url: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None
+    ) = None
+    resume_filename: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)] | None
+    ) = None
+    links: list[ProfileLink] | None = Field(default=None, max_length=10)
+
+    @field_validator("resume_url")
+    @classmethod
+    def validate_resume_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None if value == "" else value
+        if not value.startswith(("http://", "https://", "/api/v1/files/")):
+            raise ValueError("Resume URL must start with http:// or https://")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -65,6 +99,15 @@ class StudentProfileUpdate(ProfileUpdate):
         return value
 
 
+class AvailabilitySlot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day: Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    start: Annotated[str, StringConstraints(pattern=r"^\d{2}:\d{2}$")]
+    end: Annotated[str, StringConstraints(pattern=r"^\d{2}:\d{2}$")]
+    timezone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = "Asia/Kolkata"
+
+
 class MentorProfileUpdate(ProfileUpdate):
     mentor_type: ShortText | None = None
     industry: ShortText | None = None
@@ -75,6 +118,10 @@ class MentorProfileUpdate(ProfileUpdate):
     bio: LongText | None = None
     max_mentees: Annotated[int, Field(strict=True, ge=1, le=20)] = 3
     is_accepting: StrictBool = True
+    preferred_modes: list[Literal["Online", "Chat", "Calls"]] = Field(
+        default_factory=list, max_length=3
+    )
+    availability_slots: list[AvailabilitySlot] = Field(default_factory=list, max_length=14)
 
 
 TextValue = Annotated[
@@ -91,6 +138,11 @@ class ProfileData(BaseModel):
     id: int = Field(validation_alias="profile_id")
     user_id: int
     skills: ListValue
+    resume_url: str | None = None
+    resume_filename: str | None = None
+    links: Annotated[
+        list[ProfileLink], BeforeValidator(lambda value: [] if value is None else value)
+    ] = Field(default_factory=list)
 
 
 class StudentProfileData(ProfileData):
@@ -116,6 +168,12 @@ class MentorProfileData(ProfileData):
     max_mentees: int
     is_accepting: bool
     verification_status: MentorVerification
+    preferred_modes: Annotated[
+        list[str], BeforeValidator(lambda value: [] if value is None else value)
+    ] = Field(default_factory=list)
+    availability_slots: Annotated[
+        list[dict], BeforeValidator(lambda value: [] if value is None else value)
+    ] = Field(default_factory=list)
 
 
 class ProfileUserResponse(UserResponse):
@@ -164,7 +222,25 @@ class GuidanceAreaUpdate(BaseModel):
         return value
 
 
+class MentoringModeOption(BaseModel):
+    value: Literal["Online", "Chat", "Calls"]
+    label: str
+    description: str
+
+
 class ProfileMetadata(BaseModel):
     mentor_types: list[str]
     career_objectives: list[CareerObjective]
+    career_stages: list[str]
+    mentoring_modes: list[MentoringModeOption]
     industries: list[str]
+    activity_types: list[str] = [
+        "MEETING",
+        "RESUME_REVIEW",
+        "MOCK_INTERVIEW",
+        "CHECK_IN",
+        "OTHER",
+    ]
+    staff_types: list[str] = []
+    contact_email: str = "contact@rockstarz.dev"
+    email_verification_required: bool = False
