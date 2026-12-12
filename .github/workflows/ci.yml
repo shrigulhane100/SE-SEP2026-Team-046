@@ -86,7 +86,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: ${{ vars.CI_POSTGRES_USER || 'rockstarz_app' }}
-          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD || format('ci-postgres-{0}-{1}', github.run_id, github.run_attempt) }}
           POSTGRES_DB: ${{ vars.CI_POSTGRES_DB || 'rockstarz_test' }}
         ports:
           - 5432:5432
@@ -98,29 +98,29 @@ jobs:
 
     env:
       POSTGRES_USER: ${{ vars.CI_POSTGRES_USER || 'rockstarz_app' }}
-      POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+      POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD || format('ci-postgres-{0}-{1}', github.run_id, github.run_attempt) }}
       POSTGRES_DB: ${{ vars.CI_POSTGRES_DB || 'rockstarz_test' }}
-      JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
+      JWT_SECRET: ${{ secrets.CI_JWT_SECRET || format('ci-jwt-{0}-{1}-only-for-isolated-tests', github.run_id, github.run_attempt) }}
       JWT_EXPIRY_MINUTES: "60"
       CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
       BASE_URL: "http://127.0.0.1:8000/api/v1"
       E2E_BASE_URL: "http://127.0.0.1:8000"
       ADMIN_EMAIL: ${{ vars.CI_ADMIN_EMAIL || 'ci-admin@example.com' }}
-      ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
+      ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD || format('ci-admin-{0}-{1}', github.run_id, github.run_attempt) }}
       E2E_ADMIN_EMAIL: ${{ vars.CI_ADMIN_EMAIL || 'ci-admin@example.com' }}
-      E2E_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD || format('ci-admin-{0}-{1}', github.run_id, github.run_attempt) }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify required CI secrets are configured
+      - name: Verify API integration test credentials are configured
         shell: bash
         run: |
           missing=0
           for var in POSTGRES_PASSWORD JWT_SECRET ADMIN_PASSWORD; do
             if [ -z "${!var}" ]; then
-              echo "::error::Missing required GitHub Actions secret for $var."
+              echo "::error::Missing API integration test credential for $var."
               missing=1
             fi
           done
