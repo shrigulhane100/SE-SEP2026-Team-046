@@ -6,7 +6,9 @@ This document describes the multi-container Docker setup for the Rock Starz plat
 
 ## 1. Multi-Container Architecture
 
-The platform is organized into three containerized services connected through an isolated Docker bridge network (`rockstarz-network`):
+The platform is organized into containerized services connected through an isolated Docker bridge network (`rockstarz-network`).
+
+By default, `docker compose up -d --build` starts **`backend`** and **`frontend`** and connects to the PostgreSQL database configured via `DATABASE_URL` in root `.env` (for example, **AWS RDS PostgreSQL** in production) **without** creating a local PostgreSQL container. For local development without an external database, the optional **`db`** service (`postgres:16-alpine`) is enabled via the `local-db` Docker Compose profile (`docker compose --profile local-db up -d --build`).
 
 ```
                                   +---------------------------------------+
@@ -20,25 +22,26 @@ The platform is organized into three containerized services connected through an
                          |   (Nginx 1.27 + React)   |  |   (FastAPI / Python 3.12)|
                          +--------------------------+  +--------------------------+
                                        |                             |
-                                       | Reverse Proxy               | DB Connection
-                                       | /api/ -> backend:8000       | postgresql+psycopg
-                                       v                             v
-                                  +---------------------------------------+
-                                  |              rockstarz-db             |
-                                  |         (PostgreSQL 16 Alpine)        |
-                                  +---------------------------------------+
+                                       | Reverse Proxy               | DB Connection (postgresql+psycopg)
+                                       | /api/ -> backend:8000       | DATABASE_URL (AWS RDS / external)
+                                       v                             | or FALLBACK_DATABASE_URL
+                                                                     v
+                                  +------------------------------------------------+
+                                  |   AWS RDS PostgreSQL (default in production)   |
+                                  |   OR rockstarz-db (optional --profile local-db)|
+                                  +------------------------------------------------+
                                                      |
                                                      v
-                                          [ postgres_data Volume ]
+                                    [ postgres_data Volume (local-db only) ]
 ```
 
 ### Services Summary
 
-| Service | Container Name | Base Image | Internal Port | Host Port | Purpose |
-| --- | --- | --- | --- | --- | --- |
-| **db** | `rockstarz-db` | `postgres:16-alpine` | `5432` | `5433` (configurable) | Relational database storage |
-| **backend** | `rockstarz-backend` | `python:3.12-slim` | `8000` | `8000` | FastAPI REST API & background tasks |
-| **frontend** | `rockstarz-frontend` | `node:20-alpine` (builder)<br>`nginx:alpine` (runner) | `80` | `5173` | React SPA static web server & proxy |
+| Service | Container Name | Profile | Base Image | Internal Port | Host Port | Purpose |
+| --- | --- | --- | --- | --- | --- | --- |
+| **db** | `rockstarz-db` | `local-db` *(optional)* | `postgres:16-alpine` | `5432` | `5433` (configurable) | Optional local PostgreSQL container for local dev |
+| **backend** | `rockstarz-backend` | *(default)* | `python:3.12-slim` | `8000` | `8000` | FastAPI REST API & background tasks |
+| **frontend** | `rockstarz-frontend` | *(default)* | `node:20-alpine` (builder)<br>`nginx:alpine` (runner) | `80` | `5173` | React SPA static web server & proxy |
 
 ---
 
@@ -48,7 +51,7 @@ The platform is organized into three containerized services connected through an
 - **Base image:** `python:3.12-slim`
 - **Security:** Runs as a non-root system user `app` (UID 1000).
 - **Dependencies:** Installs curl for healthchecks and dependencies from `requirements.txt`.
-- **Automated migrations:** `entrypoint.sh` automatically executes `alembic upgrade head` when starting the server.
+- **Automated migrations:** `entrypoint.sh` waits for the active database (`DATABASE_URL` or `FALLBACK_DATABASE_URL`) to accept connections and automatically executes `alembic upgrade head` before starting the server.
 - **Server command:** `uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000`.
 
 ### 2.2 Frontend Dockerfile (`frontend/Dockerfile`)
@@ -61,10 +64,10 @@ The platform is organized into three containerized services connected through an
   - Reverse proxy route `/api/` forwarding to `http://backend:8000/api/`.
 
 ### 2.3 Docker Compose (`docker-compose.yml`)
-- Defines `db`, `backend`, and `frontend` services.
-- Manages persistent volume `postgres_data` for PostgreSQL data retention.
-- Defines health checks and strict dependency ordering (`depends_on: condition: service_healthy`).
-- Configures environment variables with fallbacks.
+- Defines `backend` and `frontend` as default services, plus `db` under `profiles: ["local-db"]`.
+- Running `docker compose up -d --build` (without `local-db`) omits the local PostgreSQL container and connects `backend` directly to `DATABASE_URL` (e.g. AWS RDS).
+- Running `docker compose --profile local-db up -d --build` (or setting `COMPOSE_PROFILES=local-db` in `.env`) starts `rockstarz-db` with persistent volume `postgres_data`.
+- Defines health checks (`backend` -> `frontend` dependency ordering) and `extra_hosts` (`host.docker.internal`) so containerized backends can optionally reach a host-installed local PostgreSQL instance.
 
 ---
 
@@ -78,15 +81,20 @@ cp .env.example .env
 
 | Variable | Default Value | Description |
 | --- | --- | --- |
-| `POSTGRES_USER` | `rockstarz_app` | PostgreSQL database username |
-| `POSTGRES_PASSWORD` | `rockstarz_password` | PostgreSQL database password |
-| `POSTGRES_DB` | `rockstarz_dev` | PostgreSQL database name |
-| `POSTGRES_PORT` | `5433` | Host port mapped to PostgreSQL (default 5433 avoids conflict with host Postgres) |
+| `COMPOSE_PROFILES` | *(unset)* | Set to `local-db` locally to start `rockstarz-db` with `docker compose up`; leave unset in EC2/RDS deployments |
+| `DATABASE_URL` | `postgresql+psycopg://...@db:5432/...` | Primary PostgreSQL URL (set to AWS RDS endpoint with `?sslmode=require` in EC2/production) |
+| `FALLBACK_DATABASE_URL` | *(empty)* | Optional fallback PostgreSQL URL used if primary `DATABASE_URL` is unreachable (leave empty on EC2) |
+| `DB_CONNECT_TIMEOUT` | `10` | PostgreSQL connection probe timeout in seconds (`15` recommended for cross-region RDS) |
+| `POSTGRES_USER` | `rockstarz_app` | PostgreSQL database username (used with `--profile local-db` or default local URL) |
+| `POSTGRES_PASSWORD` | `rockstarz_password` | PostgreSQL database password (used with `--profile local-db` or default local URL) |
+| `POSTGRES_DB` | `rockstarz_dev` | PostgreSQL database name (used with `--profile local-db` or default local URL) |
+| `POSTGRES_PORT` | `5433` | Host port mapped to containerized PostgreSQL when `--profile local-db` is active |
 | `BACKEND_PORT` | `8000` | Host port for FastAPI API |
 | `JWT_SECRET` | *(32+ char secret)* | Secret key for signing session JWT tokens |
 | `JWT_EXPIRY_MINUTES`| `60` | JWT token validity in minutes |
 | `FRONTEND_PORT` | `5173` | Host port mapped to Nginx web frontend |
 | `VITE_API_URL` | `/api/v1` | Backend API base URL baked into frontend build (proxied by Nginx to `backend:8000`) |
+| `VITE_FALLBACK_API_URL` | *(empty)* | Optional fallback API base URL baked into frontend build |
 | `VITE_USE_MOCK` | `false` | Set to `false` to communicate with the real FastAPI backend |
 
 ---
@@ -95,12 +103,12 @@ cp .env.example .env
 
 Docker Compose enforces healthy startup sequencing:
 
-1. **Database (`db`)**:
+1. **Database (`db`, optional `--profile local-db`)**:
+   - Started only when `--profile local-db` or `COMPOSE_PROFILES=local-db` is set.
    - Check: `pg_isready -U rockstarz_app -d rockstarz_dev`
    - Interval: 5s, Retries: 5, Timeout: 5s
 2. **Backend (`backend`)**:
-   - Depends on `db` being `service_healthy`.
-   - Runs `alembic upgrade head` via `entrypoint.sh` before launching Uvicorn.
+   - Waits up to 30s for the active database (`DATABASE_URL` or `FALLBACK_DATABASE_URL`) and runs `alembic upgrade head` via `entrypoint.sh` before launching Uvicorn.
    - Check: `curl -f http://localhost:8000/api/v1/health` (executes `SELECT 1` in PostgreSQL).
    - Interval: 10s, Retries: 5, Timeout: 5s
 3. **Frontend (`frontend`)**:
@@ -139,14 +147,14 @@ docker compose build frontend
 ```
 
 ### 5.3 Start Containers
-Start the complete platform in the background:
-```sh
-docker compose up -d
-```
-
-To build and start in one command:
+Start the platform against an external PostgreSQL database (such as **AWS RDS** configured via `DATABASE_URL` in `.env`, **without** creating a local Postgres container):
 ```sh
 docker compose up -d --build
+```
+
+For **local development** with a containerized PostgreSQL instance (`rockstarz-db`), enable the `local-db` profile:
+```sh
+docker compose --profile local-db up -d --build
 ```
 
 ### 5.4 Check Service Status and Health
@@ -154,13 +162,13 @@ Inspect running containers and health status:
 ```sh
 docker compose ps
 ```
-Healthy output displays:
+With an external DB / AWS RDS (default), healthy output displays `backend` and `frontend`:
 ```
 NAME                 IMAGE                 COMMAND                  SERVICE    STATUS
-rockstarz-db         postgres:16-alpine    "docker-entrypoint.s…"   db         Up (healthy)
 rockstarz-backend    se-sep...-backend     "./entrypoint.sh uvi…"   backend    Up (healthy)
 rockstarz-frontend   se-sep...-frontend    "nginx -g 'daemon of…"   frontend   Up (healthy)
 ```
+When `--profile local-db` is enabled locally, `rockstarz-db` (`postgres:16-alpine`) also appears as `Up (healthy)`.
 
 ### 5.5 View Logs
 View logs for all services:
@@ -211,8 +219,8 @@ docker compose down -v
 | Step | Action | Expected Result |
 | --- | --- | --- |
 | 1. Config Validation | `docker compose config` | Validates YAML syntax and environment variables |
-| 2. Startup | `docker compose up -d` | All 3 containers start and transition to `healthy` |
-| 3. Database Check | `docker compose exec db pg_isready -U rockstarz_app -d rockstarz_dev` | Returns `accepting connections` |
+| 2. Startup | `docker compose up -d --build` (or `--profile local-db` locally) | Configured services (`backend`, `frontend`, plus `db` if `local-db`) start and transition to `healthy` |
+| 3. Database Check *(local-db only)* | `docker compose --profile local-db exec db pg_isready -U rockstarz_app -d rockstarz_dev` | Returns `accepting connections` |
 | 4. Backend Health | `curl http://localhost:8000/api/v1/health` | Returns `200 OK` with `{"status":"ok","database":"reachable"}` |
 | 5. Swagger Docs | Open `http://localhost:8000/docs` in browser | FastAPI Swagger interactive documentation loads |
 | 6. Frontend UI | Open `http://localhost:5173/` in browser | Rock Starz frontend loads; SPA routing functions |

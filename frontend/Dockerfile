@@ -12,8 +12,10 @@ COPY . .
 
 # Build arguments for Vite environment variables
 ARG VITE_API_URL=http://localhost:8000/api/v1
+ARG VITE_FALLBACK_API_URL=
 ARG VITE_USE_MOCK=false
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_FALLBACK_API_URL=$VITE_FALLBACK_API_URL
 ENV VITE_USE_MOCK=$VITE_USE_MOCK
 
 RUN npm run build

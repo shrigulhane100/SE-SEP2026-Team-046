@@ -69,7 +69,9 @@ Open `backend/.env` and configure the following parameters:
 
 | Variable | Required | Example Value | Description |
 |---|---|---|---|
-| `DATABASE_URL` | **Yes** | `postgresql+psycopg://<db_user>:<db_password>@127.0.0.1:5432/<db_name>` | PostgreSQL connection string using the psycopg3 driver. Special characters in passwords must be URL-encoded. |
+| `DATABASE_URL` | **Yes** | `postgresql+psycopg://<db_user>:<db_password>@127.0.0.1:5432/<db_name>` | PostgreSQL connection string using the psycopg3 driver (append `?sslmode=require` for AWS RDS). Special characters in passwords must be URL-encoded. |
+| `FALLBACK_DATABASE_URL` | No | *(empty on EC2)* | Optional local PostgreSQL URL used automatically if primary `DATABASE_URL` (e.g. AWS RDS) is unreachable during local development. |
+| `DB_CONNECT_TIMEOUT` | No | `10` | Connection probe timeout in seconds before failing over (`15` recommended for cross-region RDS). |
 | `JWT_SECRET` | **Yes** | `<min_32_byte_random_secret>` | Cryptographic secret key used to sign and verify HMAC-SHA256 JWT access tokens. |
 | `JWT_EXPIRY_MINUTES` | No | `60` | Lifespan of access tokens in minutes (default is 60). |
 | `CORS_ORIGINS` | **Yes** | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON array of permitted browser origin URLs allowed to make cross-origin requests. |
