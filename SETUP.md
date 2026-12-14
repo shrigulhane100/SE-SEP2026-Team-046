@@ -34,6 +34,8 @@ Copy `backend/.env.example` to `backend/.env` and populate it with the configura
 
 ```env
 DATABASE_URL=postgresql+psycopg://<db_user>:<db_password>@127.0.0.1:5432/<db_name>
+# Optional local PostgreSQL fallback when primary DATABASE_URL (e.g. AWS RDS) is unreachable
+FALLBACK_DATABASE_URL=
 CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
 JWT_SECRET=<min_32_byte_secret>
 JWT_EXPIRY_MINUTES=60
@@ -109,12 +111,19 @@ Open the local frontend URL printed by Vite (`http://localhost:5173`).
 
 ## 3. Option B: Docker Compose Setup
 
+Copy `.env.example` to `.env` in the repository root and configure your database and application variables:
+
 ```bash
-# Supply private environment variables via a local .env file
-docker compose up --build -d
+cp .env.example .env
+
+# External PostgreSQL / AWS RDS (starts backend + frontend only, no local db container):
+docker compose up -d --build
+
+# Local development with containerized PostgreSQL (starts db + backend + frontend):
+docker compose --profile local-db up -d --build
 ```
 
-See [`DOCKER.md`](DOCKER.md) and [`docs/deployment/README.md`](docs/deployment/README.md) for container networking, persistence, and troubleshooting.
+See [`DOCKER.md`](DOCKER.md) and [`docs/deployment/README.md`](docs/deployment/README.md) for container networking, AWS EC2 + RDS deployment, persistence, and troubleshooting.
 
 ---
 

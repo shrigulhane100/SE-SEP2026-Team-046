@@ -55,8 +55,11 @@ uvicorn app.main:create_app --factory --reload
 From the project root:
 
 ```sh
-# Start all services (PostgreSQL, Backend, Frontend)
+# Start backend & frontend using DATABASE_URL from root .env (e.g. AWS RDS, no local db container):
 docker compose up -d --build
+
+# Or start all services including a local PostgreSQL container (db, backend, frontend):
+docker compose --profile local-db up -d --build
 
 # Run Alembic migrations (automatic on startup, or manually):
 docker compose exec backend alembic upgrade head
