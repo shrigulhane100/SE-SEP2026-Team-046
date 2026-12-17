@@ -55,12 +55,12 @@ The platform is designed around a decoupled, modern client-server architecture:
 
 | Layer | Technologies | Key Highlights |
 |---|---|---|
-| **Frontend** | React 18.3, Vite 5.4, Tailwind CSS 3.4, React Router 6.28, Motion 11.15, Lucide React, React Hook Form + Zod, Recharts 2.13, Sonner, date-fns | Single Page Application (SPA), role-based protected routes, logo-branded animated page transitions, error-boundary & 404 fail-safes, Agenda Chat popup, 5-minute session reminder monitor, calendar view, and interactive visualizations. |
-| **Backend** | FastAPI 0.163, Python 3.12, Uvicorn 0.54, Pydantic v2, Pydantic Settings, PyJWT 2.15, `pwdlib[argon2]`, `python-multipart`, `email-validator` | Asynchronous REST API, strict schema validation, Argon2 password hashing, stateless/tracked JWT revocation, 48-hour expiry worker, file upload endpoints (avatars, PDF/DOCX resumes, support attachments), and streaming/non-blocking CSV exports. |
+| **Frontend** | React 18.3, Vite 5.4, Tailwind CSS 3.4, React Router 6.28, Motion 11.15, Lucide React, React Hook Form + Zod, Recharts 2.13, Sonner, date-fns | Single Page Application (SPA), role-based protected routes, logo-branded animated page transitions, dual matching toggle, resume analyzer UI, admin insights & announcements, error-boundary & 404 fail-safes. |
+| **Backend** | FastAPI 0.163, Python 3.12, Uvicorn 0.54, Pydantic v2, Pydantic Settings, PyJWT 2.15, `pwdlib[argon2]`, `python-multipart`, `email-validator`, `pypdf` 7.0 | Asynchronous REST API, strict schema validation, Argon2 password hashing, TF-IDF intelligent mentor matching, PDF/URL resume skill-gap analyzer, statistical admin insights, broadcast announcements, and streaming CSV exports. |
 | **Communication & Scheduling** | Python `smtplib` (TLS), `email.mime` HTML/CID Templates, Jitsi Meet (`meet.jit.si`), Google Calendar Intent URLs, RFC-5545 `.ics` invites | Centered violet-themed HTML emails with inline `logo.png` (`cid:rockstarz-logo`), 6-digit OTP email verification & password resets, instant `.ics` calendar attachments, and dynamic `FRONTEND_URL` / `CONTACT_EMAIL` links. |
-| **Database** | PostgreSQL 16, SQLAlchemy 2.0, `psycopg` 3.3, Alembic 1.20 | Normalized relational ER schema (**19 tables**, migrations `0001`–`0011`), binary media storage (`uploaded_files`), `JSONB` multi-degree & social links, and row-level capacity/single-mentor locks. |
+| **Database** | PostgreSQL 16, SQLAlchemy 2.0, `psycopg` 3.3, Alembic 1.20 | Normalized relational ER schema (**19 tables**, migrations `0001`–`0012`), binary media storage (`uploaded_files`), `JSONB` multi-degree & social links, and row-level capacity/single-mentor locks. |
 | **Containerization & CI/CD** | Docker (multi-stage Python 3.12 & Nginx/Node 20), Docker Compose, GitHub Actions, Dependabot | Reproducible multi-service Compose stack with healthchecks, automated CI frontend build, backend unit tests, live Postgres API integration pipeline, nightly Alembic/CI maintenance, and automated dependency updates. |
-| **Testing** | Pytest 9.2, HTTPX 0.29, Postman / Newman, Schema Contract Check | **72** backend unit/regression tests (`backend/tests/`), **323** live API functional, security & independent E2E scenarios (`testing/`), plus frontend/backend schema contract verification. |
+| **Testing** | Pytest 9.2, HTTPX 0.29, Postman / Newman, Schema Contract Check | **81** backend unit/regression tests (`backend/tests/`), **323** live API functional, security & independent E2E scenarios (`testing/`), plus frontend/backend schema contract verification. |
 
 ---
 
@@ -106,8 +106,8 @@ The database enforces integrity through relational constraints, foreign keys, an
 ```text
 SE-SEP2026-Team-046/
 ├── backend/                  # FastAPI + SQLAlchemy backend service
-│   ├── alembic/              # Database migration versions (0001 to 0011)
-│   ├── app/                  # Application source code (auth, models, communication, mailer, seed)
+│   ├── alembic/              # Database migration versions (0001 to 0012)
+│   ├── app/                  # Application source code (auth, models, communication, mailer, ai_features, seed)
 │   ├── tests/                # Unit, security, and verification tests
 │   └── README.md             # Backend setup & API documentation
 ├── frontend/                 # React 18 + Vite frontend SPA
@@ -126,6 +126,7 @@ SE-SEP2026-Team-046/
 │   ├── database-design/
 │   ├── deployment/           # Docker & CI/CD operational guides
 │   ├── frontend/             # Frontend design & integration documentation
+│   ├── intelligent-features/ # Dual TF-IDF matching, resume analyzer, admin advisor & announcements
 │   ├── gantt-chart/          # Project schedule and timeline
 │   ├── kanban-board/         # Sprint planning and issue tracking boards
 │   ├── scrum-planning/       # Sprint breakdowns and role responsibilities
@@ -147,6 +148,7 @@ SE-SEP2026-Team-046/
 - **Frontend Guide**: [`frontend/README.md`](frontend/README.md) & [`docs/frontend/README.md`](docs/frontend/README.md)
 - **Database & Schema**: [`docs/backend/database.md`](docs/backend/database.md) & [`docs/database-design/database-design.md`](docs/database-design/database-design.md)
 - **Automation (Mail, OTP, Meet & Calendar)**: [`docs/automation/README.md`](docs/automation/README.md)
+- **Intelligent Features & Announcements**: [`docs/intelligent-features/README.md`](docs/intelligent-features/README.md)
 - **Testing & Integration Reports**: [`testing/README.md`](testing/README.md) & [`docs/testing/m4-1-and-m4-2-integration-report.md`](docs/testing/m4-1-and-m4-2-integration-report.md)
 - **Docker & Deployment Guide**: [`DOCKER.md`](DOCKER.md) & [`docs/deployment/README.md`](docs/deployment/README.md)
 - **CI/CD Pipeline**: [`CI_CD.md`](CI_CD.md)

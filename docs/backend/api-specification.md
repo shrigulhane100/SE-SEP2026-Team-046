@@ -226,3 +226,14 @@ Retrieves in-app event notifications and updates read status.
 - `POST /notifications/session-reminders`: Checks upcoming/live sessions for the signed-in user and emits deduplicated 5-minute-before and at-start in-site reminders.
 - `POST /support/attachments`, `POST /support/queries`, `GET /support/queries/me`, `POST /support/queries/{id}/messages`, `GET /admin/support/queries`, `PATCH /admin/support/queries/{id}`: 2-way helpdesk ticket thread with image/PDF attachments (`RESOLVED` reopens on user reply; `CLOSED` locks replies with `409`).
 - **Role & Request Rules (M4.2/M4.6):** Students hold at most 1 `PENDING` request across all mentors and 1 open (`ACTIVE`/`PAUSED`) mentor; `ONE_TIME` conversations are exempt from `max_mentees` slots; only Mentors can schedule meets/goals, update goal statuses, or mark `COMPLETED` (while Students can leave early via `CLOSED`).
+
+---
+
+### 2.9 Intelligent Discovery, Resume Analysis, Admin Insights & Announcements
+
+- `GET /mentors?match_mode=skill|intelligent`: Dual mentor discovery mode—`skill` keeps exact area overlap scoring, while `intelligent` applies TF-IDF cosine similarity over student goals/skills/interests vs. mentor bios/skills/industries + ratings/availability and returns `match_reason`.
+- `POST /profile/resume/analyze`: Extracts text via `pypdf` from the user's uploaded PDF or fetches public external resume / Google Drive / Google Docs links (with SSRF IP validation), returning `detected_skills`, `profile_skills_to_add`, `missing_skills` (benchmarked against verified mentors), `strengths`, and `suggestions`.
+- `GET /admin/insights`: Administrator-only offline statistical model computing per-area supply-demand `pressure_index` & `gap_level`, slot `utilization_pct`, 30-day signup growth velocity, `underserved_skills` deficit matrix, recruitment priorities, and workshop suggestions.
+- `POST /notifications/broadcast`: Administrator-only announcement broadcaster supporting `target_role` (`ALL`, `STUDENT`, `MENTOR`) with in-app `ANNOUNCEMENT` notifications and optional HTML email delivery (`send_email: true`).
+
+*Full algorithmic & formula reference: [`docs/intelligent-features/README.md`](../intelligent-features/README.md)*
