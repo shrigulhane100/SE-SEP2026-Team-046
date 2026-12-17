@@ -1,6 +1,7 @@
 import { api, downloadProtectedFile } from '../api/client';
 export const adminService = {
   stats: (days) => api.get('/admin/stats', { days }),
+  insights: () => api.get('/admin/insights'),
   activity: () => api.get('/admin/activity'),
   users: (params) => api.get('/admin/users', params),
   createAdmin: (data) => api.post('/admin/users', data),

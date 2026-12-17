@@ -13,6 +13,7 @@ export function notificationTarget(n, role) {
   }
   if (n.reference_type === 'SESSION') return `${base}/calendar`;
   if (n.reference_type === 'SUPPORT_QUERY') return `${base}/support`;
+  if (n.reference_type === 'ANNOUNCEMENT') return `${base}/notifications`;
   return `${base}/notifications`;
 }
 

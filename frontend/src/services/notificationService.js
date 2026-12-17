@@ -4,4 +4,5 @@ export const notificationService = {
   checkSessionReminders: () => api.post('/notifications/session-reminders'),
   read: (id) => api.post(`/notifications/${id}/read`),
   readAll: () => api.post('/notifications/read-all'),
+  broadcast: (data) => api.post('/notifications/broadcast', data),
 };

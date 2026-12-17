@@ -8,5 +8,6 @@ export const profileService = {
   deleteAvatar: () => api.del('/profile/avatar'),
   uploadResume: (file) => api.upload('/profile/resume', file),
   deleteResume: () => api.del('/profile/resume'),
+  analyzeResume: (resumeUrl) => api.post('/profile/resume/analyze', resumeUrl ? { resume_url: resumeUrl } : undefined),
   exportMentoring: () => downloadProtectedFile('/exports/mentoring', 'rockstarz-my-mentoring.csv'),
 };

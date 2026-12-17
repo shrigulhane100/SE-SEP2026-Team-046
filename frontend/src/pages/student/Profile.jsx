@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toast } from 'sonner';
 import { Button, Card, Field, Input, Progress, Select, Textarea, cn } from '../../components/ui';
 import { PageHeader } from '../../components/common/PageHeader';
 import { AvatarEditor, ResumeAndLinksEditor } from '../../components/common/ProfileMedia';
@@ -224,6 +225,13 @@ function Form({ data, areas, meta, onSaved }) {
         onResumeUrlChange={(url, fname) => { setResumeUrl(url); setResumeFilename(fname); }}
         onLinksChange={setLinks}
         onRefresh={async () => { await Promise.all([refresh(), onSaved()]); }}
+        onAddSkill={(sk) => {
+          const cur = csv(f.getValues('skills') || '');
+          if (!cur.some((x) => x.toLowerCase() === sk.toLowerCase())) {
+            f.setValue('skills', [...cur, sk].join(', '), { shouldDirty: true });
+            toast.success(`Added "${sk}" to skills — click Save profile to persist.`);
+          }
+        }}
       />
 
       <div className="flex justify-center">

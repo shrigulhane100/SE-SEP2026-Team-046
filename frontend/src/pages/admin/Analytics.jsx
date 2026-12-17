@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Percent, Clock, Send, Users, Download, Trash2, Star, LifeBuoy } from 'lucide-react';
+import { Percent, Clock, Send, Download, Trash2, Star, LifeBuoy, Sparkles, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatCard, StatsGrid } from '../../components/common/Cards';
 import { PageHeader, Section } from '../../components/common/PageHeader';
@@ -14,6 +14,7 @@ export default function Analytics() {
   const [days, setDays] = useState('');
   const [exporting, setExporting] = useState(false);
   const q = useAsync(() => adminService.stats(days), [days]);
+  const insightsQ = useAsync(adminService.insights, []);
   const expQ = useAsync(adminService.experiences, []);
 
   const exportCsv = async (kind) => {
@@ -64,6 +65,82 @@ export default function Analytics() {
           </div>
         )}
       </Load>
+
+      <div className="mt-8">
+        <Section
+          title="Programme AI Insights & Recruitment Advisor"
+          action={
+            <Button size="sm" variant="outline" onClick={insightsQ.reload}>
+              <RefreshCw size={13} /> Refresh
+            </Button>
+          }
+        >
+          <Load q={insightsQ} rows={2} className="h-32">
+            {(ins) => (
+              <Card className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-brand inline-flex items-center gap-1.5 text-sm">
+                    <Sparkles size={15} /> Aggregate Recruitment &amp; Programme Brief
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+                    <span className="px-2 py-0.5 rounded-full bg-pale text-brand">
+                      Slot utilization: {ins.utilization_pct ?? 0}%
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-ivory border border-black/10 text-gray-700">
+                      30d signups: {ins.recent_signups_30d ?? 0} ({ins.growth_pct_30d >= 0 ? `+${ins.growth_pct_30d ?? 0}%` : `${ins.growth_pct_30d}%`})
+                    </span>
+                  </div>
+                </div>
+                <p className="text-sm text-gray-700">{ins.summary}</p>
+                {ins.area_gaps?.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {ins.area_gaps.map((g) => (
+                      <span
+                        key={g.area_id}
+                        className={`text-xs px-2.5 py-1 rounded-full border font-medium ${
+                          g.gap_level === 'HIGH'
+                            ? 'bg-red-50 text-red-800 border-red-200'
+                            : g.gap_level === 'MEDIUM'
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {g.area}: {g.interested_students} student(s) / {g.free_slots} open slot(s) · {g.gap_level}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {ins.underserved_skills?.length > 0 && (
+                  <div className="text-xs">
+                    <div className="font-semibold text-gray-800 mb-1.5">Top student skills needing more mentors</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ins.underserved_skills.map((sk) => (
+                        <span key={sk.skill} className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                          {sk.skill}: {sk.student_demand} student(s) vs {sk.mentor_supply} mentor(s)
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="grid md:grid-cols-2 gap-4 text-xs text-gray-600">
+                  <div>
+                    <div className="font-semibold text-gray-800 mb-1">Recommended actions</div>
+                    <ul className="list-disc pl-4 grid gap-1">
+                      {ins.recommendations.map((rec, i) => <li key={i}>{rec}</li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="font-semibold text-gray-800 mb-1">Workshop &amp; community ideas</div>
+                    <ul className="list-disc pl-4 grid gap-1">
+                      {ins.workshop_ideas.map((idea, i) => <li key={i}>{idea}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              </Card>
+            )}
+          </Load>
+        </Section>
+      </div>
 
       <div className="mt-8">
         <Section title="Platform Experiences (Public & Internal Ratings)">
