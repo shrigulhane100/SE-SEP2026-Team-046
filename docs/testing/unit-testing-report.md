@@ -82,3 +82,11 @@ Expanded `backend/tests/` from **55 → 72 unit tests** (`72 passed in 10.52s`, 
 | `test_mentoring.py` *(Expanded 6 → 11)* | 11 | Added `test_student_cannot_complete_relationship`, `test_student_can_leave_relationship`, `test_student_cannot_request_second_mentor_while_pending_another`, `test_student_with_active_mentor_cannot_send_new_request`, `test_mentor_cannot_accept_if_student_already_has_active_mentor`, and `test_long_term_request_blocked_at_full_capacity_while_one_time_allowed`. | **PASS** |
 | `test_mentoring_engagement.py` *(Expanded 11 → 13)* | 13 | Updated goal progress recalculation to run under mentor role and added `test_student_cannot_change_goal_status` + `test_student_cannot_create_goal` (`403 Forbidden`). | **PASS** |
 | `test_auth.py`, `test_health.py`, `test_mentor_discovery.py`, `test_profiles_and_guidance.py` | 38 | Retained and re-verified clean regression passes across all `72` collected unit tests. | **PASS** |
+
+---
+
+## 6. Final Release Unit Additions (Updated 17 Dec 2026)
+
+Expanded `backend/tests/` from **72 → 81 unit tests** (`81 passed`, `0 failed`):
+- **`test_health.py` (+2):** Verified primary-to-local database failover (`FALLBACK_DATABASE_URL`) and primary retention when AWS RDS is reachable.
+- **`test_ai_features.py` *(New)* (+7):** Verified `match_mode=intelligent` TF-IDF reranking & `match_reason`, invalid `match_mode` rejection (`422`), `POST /profile/resume/analyze` PDF skill/gap extraction + missing resume (`404`) + external Google Drive link rewrite & SSRF private-IP blocking (`422`), `GET /admin/insights` RBAC & supply-demand/skill-deficit calculations, and `POST /notifications/broadcast` RBAC & `ANNOUNCEMENT` creation.
