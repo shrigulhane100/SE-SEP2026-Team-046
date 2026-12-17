@@ -6,8 +6,9 @@
 
 > **Team**: Team Rock Starz (`SE-SEP2026-Team-046`)  
 > **Course Project**: Software Engineering (`SE-SEP2026`)  
+> **Version / Release**: `v1.0.0` | **Live Deployed Platform**: [`https://rockstarz.tech`](https://rockstarz.tech)  
 > **Platform Target**: IITM BS Degree Students  
-> **Quick Setup & Run Guide**: [`SETUP.md`](SETUP.md) | **Docker**: [`DOCKER.md`](DOCKER.md) | **CI/CD**: [`CI_CD.md`](CI_CD.md)
+> **Quick Setup & Run Guide**: [`SETUP.md`](SETUP.md) | **Docker**: [`DOCKER.md`](DOCKER.md) | **CI/CD**: [`CI_CD.md`](CI_CD.md) | **User Guide**: [`docs/user-guide/README.md`](docs/user-guide/README.md)
 
 ---
 
@@ -131,7 +132,8 @@ SE-SEP2026-Team-046/
 │   ├── kanban-board/         # Sprint planning and issue tracking boards
 │   ├── scrum-planning/       # Sprint breakdowns and role responsibilities
 │   ├── testing/              # Formal audit and M4.1–M4.2 integration reports
-│   └── uml-class-diagram/    # System domain and class models
+│   ├── uml-class-diagram/    # System domain and class models
+│   └── user-guide/           # End-user guides for Students, Mentors & Administrators
 ├── CONTRIBUTING.md           # Contribution guidelines and fork/PR branching strategy
 ├── SETUP.md                  # Full local, Docker, Admin & Email OTP setup instructions
 ├── DOCKER.md                 # Docker multi-container setup and guide
@@ -143,6 +145,7 @@ SE-SEP2026-Team-046/
 
 ### Key Documentation References
 - **Setup & Run Guide**: [`SETUP.md`](SETUP.md)
+- **Role-Based User Guide (Student / Mentor / Admin)**: [`docs/user-guide/README.md`](docs/user-guide/README.md)
 - **API Specification**: [`docs/backend/api-specification.md`](docs/backend/api-specification.md)
 - **Backend Guide**: [`backend/README.md`](backend/README.md) & [`docs/backend/README.md`](docs/backend/README.md)
 - **Frontend Guide**: [`frontend/README.md`](frontend/README.md) & [`docs/frontend/README.md`](docs/frontend/README.md)
