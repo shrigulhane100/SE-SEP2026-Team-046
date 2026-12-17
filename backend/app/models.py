@@ -321,6 +321,7 @@ class NotificationType(StrEnum):
     SESSION_PROPOSED = "SESSION_PROPOSED"
     SESSION_UPDATED = "SESSION_UPDATED"
     SUPPORT_QUERY_UPDATED = "SUPPORT_QUERY_UPDATED"
+    ANNOUNCEMENT = "ANNOUNCEMENT"
 
 
 class NotificationReference(StrEnum):
@@ -328,6 +329,7 @@ class NotificationReference(StrEnum):
     RELATIONSHIP = "RELATIONSHIP"
     SESSION = "SESSION"
     SUPPORT_QUERY = "SUPPORT_QUERY"
+    ANNOUNCEMENT = "ANNOUNCEMENT"
 
 
 class Goal(Base):

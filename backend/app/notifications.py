@@ -1,10 +1,12 @@
 from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import CurrentUser, Database
+from app.auth import AuthSettings, CurrentUser, Database, require_roles
 from app.config import Settings
 from app.engagement_schemas import (
     NotificationList,
@@ -226,3 +228,75 @@ def mark_read(
         raise HTTPException(status_code=404, detail="Notification not found")
     db.commit()
     return NotificationReadResult()
+
+
+class BroadcastAnnouncement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=1000)]
+    target_role: Literal["ALL", "STUDENT", "MENTOR"] = "ALL"
+    send_email: bool = False
+
+
+class BroadcastResult(BaseModel):
+    sent_count: int
+    target_role: str
+
+
+@notification_router.post(
+    "/broadcast",
+    status_code=201,
+    responses={403: {"model": ErrorResponse, "description": "Administrator access required"}},
+)
+def broadcast_announcement(
+    data: BroadcastAnnouncement,
+    admin: Annotated[User, Depends(require_roles(UserRole.ADMIN))],
+    db: Database,
+    settings: AuthSettings,
+    background_tasks: BackgroundTasks,
+) -> BroadcastResult:
+    """Allow administrators to broadcast platform announcements to active users."""
+    query = select(User).where(User.is_active.is_(True))
+    if data.target_role == "STUDENT":
+        query = query.where(User.role == UserRole.STUDENT)
+    elif data.target_role == "MENTOR":
+        query = query.where(User.role == UserRole.MENTOR)
+
+    recipients = list(db.scalars(query.order_by(User.user_id)))
+    full_message = f"[{data.title}] {data.message}"
+    base = settings.frontend_url.rstrip("/")
+
+    for recipient in recipients:
+        db.add(
+            Notification(
+                user_id=recipient.user_id,
+                type=NotificationType.ANNOUNCEMENT,
+                message=full_message,
+                reference_type=NotificationReference.ANNOUNCEMENT,
+                reference_id=admin.user_id,
+            )
+        )
+        if data.send_email and settings.mail_enabled and should_email_user(recipient):
+            prefix = (
+                "admin"
+                if recipient.role == UserRole.ADMIN
+                else "mentor"
+                if recipient.role == UserRole.MENTOR
+                else "student"
+            )
+            queue_email(
+                background_tasks,
+                settings=settings,
+                to_email=recipient.email,
+                subject=f"Rock Starz Announcement: {data.title}",
+                recipient_name=recipient.name,
+                badge="Announcement",
+                heading=data.title,
+                body_text=data.message,
+                cta_label="Open Notifications",
+                cta_url=f"{base}/{prefix}/notifications",
+            )
+
+    db.commit()
+    return BroadcastResult(sent_count=len(recipients), target_role=data.target_role)

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.ai_features import ai_router
 from app.auth import admin_router, auth_router
 from app.communication import communication_router
 from app.config import Settings
@@ -44,6 +45,7 @@ router.include_router(engagement_router)
 router.include_router(notification_router)
 router.include_router(communication_router)
 router.include_router(integration_router)
+router.include_router(ai_router)
 
 
 @router.get(
