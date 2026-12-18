@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Camera, ExternalLink, FileText, Link2, Plus, Trash2, Upload } from 'lucide-react';
+import { Camera, CheckCircle2, ExternalLink, FileText, Link2, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, Button, Card, Field, Input, Select } from '../ui';
 import { openProtectedFile } from '../../api/client';
@@ -96,9 +96,12 @@ export function ResumeAndLinksEditor({
   onResumeUrlChange,
   onLinksChange,
   onRefresh,
+  onAddSkill,
 }) {
   const pdfRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState(null);
   const [preset, setPreset] = useState('LinkedIn');
   const [customLabel, setCustomLabel] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -115,6 +118,7 @@ export function ResumeAndLinksEditor({
     try {
       const updated = await profileService.uploadResume(file);
       toast.success('Resume uploaded');
+      setAnalysis(null);
       onResumeUrlChange(updated.profile.resume_url || '', updated.profile.resume_filename || '');
       await onRefresh();
     } catch (err) {
@@ -162,7 +166,22 @@ export function ResumeAndLinksEditor({
     setCustomLabel('');
   };
 
+  const runAnalysis = async () => {
+    setAnalyzing(true);
+    try {
+      const urlArg = !isUploadedFile && resumeUrl?.trim() ? resumeUrl.trim() : undefined;
+      const res = await profileService.analyzeResume(urlArg);
+      setAnalysis(res);
+      toast.success('Resume analysis complete');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   const isUploadedFile = resumeUrl?.startsWith('/api/');
+  const canAnalyze = Boolean(resumeUrl?.trim());
 
   return (
     <Card>
@@ -207,6 +226,17 @@ export function ResumeAndLinksEditor({
                   >
                     <ExternalLink size={14} /> View
                   </Button>
+                  {canAnalyze && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      loading={analyzing}
+                      onClick={runAnalysis}
+                    >
+                      <Sparkles size={14} /> Analyze Resume
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
@@ -233,6 +263,62 @@ export function ResumeAndLinksEditor({
                 onChange={(e) => onResumeUrlChange(e.target.value, '')}
               />
             </Field>
+          )}
+
+          {analysis && (
+            <div className="mt-1 rounded-xl border border-brand/20 bg-white p-4 grid gap-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-brand inline-flex items-center gap-1.5">
+                  <Sparkles size={15} /> Resume Insights &amp; Skill Gaps
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-pale text-brand font-medium">
+                  {analysis.source || 'Resume'} · {analysis.word_count} words
+                </span>
+              </div>
+              <p className="text-xs text-gray-600">{analysis.summary}</p>
+              {analysis.detected_skills?.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-gray-700 mb-1.5">Skills found in resume</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analysis.detected_skills.map((sk) => {
+                      const canAdd = onAddSkill && analysis.profile_skills_to_add?.includes(sk);
+                      return (
+                        <span key={sk} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs">
+                          <CheckCircle2 size={11} /> {sk}
+                          {canAdd && (
+                            <button
+                              type="button"
+                              onClick={() => onAddSkill(sk)}
+                              className="ml-1 font-semibold text-brand hover:underline"
+                              title="Add to profile skills"
+                            >
+                              + Add
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {analysis.missing_skills?.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-gray-700 mb-1.5">Recommended skills to build (based on target mentors)</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {analysis.missing_skills.map((sk) => (
+                      <span key={sk} className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs">
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {analysis.suggestions?.length > 0 && (
+                <ul className="text-xs text-gray-600 list-disc pl-4 grid gap-1">
+                  {analysis.suggestions.map((tip, idx) => <li key={idx}>{tip}</li>)}
+                </ul>
+              )}
+            </div>
           )}
         </div>
 

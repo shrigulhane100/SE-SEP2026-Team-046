@@ -236,6 +236,7 @@ Database migrations reside in `backend/alembic/versions/` and guarantee determin
 | **`0009`** | `communication_verification_and_issues` | Adds `student_shortlists`, `relationship_messages` (chat), `mentoring_sessions` (Meet/notes), `support_queries` (helpdesk), email OTP / reset columns, and calendar link metadata. |
 | **`0010`** | `widen_notification_columns` | Widens `notifications.notification_type` and `notifications.reference_type` to `VARCHAR(50)` for communication, session, and support notifications. |
 | **`0011`** | `add_support_query_chat_and_attachments` | Adds `support_query_messages` table for 2-way query threads and attachment URL/label fields on queries and messages. |
+| **`0012`** | `add_announcement_notifications` | Expands `chk_notification_type` and `chk_notification_reference_type` check constraints on `notifications` to support administrator `ANNOUNCEMENT` broadcasts. |
 
 ![Updated M4 PostgreSQL Schema ERD](images/erd-m4-updated.png)
 *Figure 1: Updated PostgreSQL ERD showing `relationship_messages`, `mentoring_sessions`, `support_queries`, `support_query_messages`, `student_shortlists`, `uploaded_files`, and `experiences`.*

@@ -24,6 +24,7 @@ email-validator==2.4.0
 pwdlib[argon2]==0.4.2
 PyJWT==2.15.1
 python-multipart==0.0.34
+pypdf==7.0.1
 
 # --- Testing & Quality Assurance Suites ---
 # Covers unit tests (backend/tests), functional tests (testing/api_functional),

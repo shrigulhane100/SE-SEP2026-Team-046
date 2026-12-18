@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Search, SearchX } from 'lucide-react';
+import { Bookmark, Search, SearchX, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input, Select } from '../../components/ui';
 import { MentorCard } from '../../components/common/Cards';
@@ -23,6 +23,7 @@ const init = {
   min_experience: '',
   min_rating: '',
   sort: 'relevance',
+  match_mode: 'skill',
 };
 
 export default function Discover() {
@@ -35,7 +36,7 @@ export default function Discover() {
   const meta = useAsync(async () => ({ ...(await mentorService.meta()), areas: await mentorService.areas() }), []);
   const res = useAsync(
     () => mentorService.list({ ...f, q: d, limit }),
-    [d, f.area_id, f.industry, f.mentor_type, f.availability, f.mode, f.min_experience, f.min_rating, f.sort, limit]
+    [d, f.area_id, f.industry, f.mentor_type, f.availability, f.mode, f.min_experience, f.min_rating, f.sort, f.match_mode, limit]
   );
   const shortlistQ = useAsync(() => shortlistService.list().catch(() => []), []);
   const reqsQ = useAsync(() => requestService.list('PENDING').catch(() => []), []);
@@ -67,14 +68,32 @@ export default function Discover() {
         title="Discover mentors"
         sub="Filter by guidance area, mentoring mode, rating, and availability, or shortlist mentors to compare."
         actions={
-          <Button
-            size="sm"
-            variant={shortlistedOnly ? 'accent' : 'outline'}
-            onClick={() => setShortlistedOnly(!shortlistedOnly)}
-          >
-            <Bookmark size={14} fill={shortlistedOnly ? 'currentColor' : 'none'} />
-            Shortlisted ({shortlistSet.size})
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-black/10 bg-white p-0.5 text-xs" role="group" aria-label="Matching mode">
+              <button
+                type="button"
+                onClick={() => { setLimit(24); setF({ ...f, match_mode: 'skill' }); }}
+                className={`px-3 py-1.5 rounded-lg font-medium transition ${f.match_mode !== 'intelligent' ? 'bg-brand text-white' : 'text-gray-600 hover:text-ink'}`}
+              >
+                Skill Matching
+              </button>
+              <button
+                type="button"
+                onClick={() => { setLimit(24); setF({ ...f, match_mode: 'intelligent' }); }}
+                className={`px-3 py-1.5 rounded-lg font-medium inline-flex items-center gap-1 transition ${f.match_mode === 'intelligent' ? 'bg-accent text-white' : 'text-gray-600 hover:text-ink'}`}
+              >
+                <Sparkles size={13} /> Intelligent Matching
+              </button>
+            </div>
+            <Button
+              size="sm"
+              variant={shortlistedOnly ? 'accent' : 'outline'}
+              onClick={() => setShortlistedOnly(!shortlistedOnly)}
+            >
+              <Bookmark size={14} fill={shortlistedOnly ? 'currentColor' : 'none'} />
+              Shortlisted ({shortlistSet.size})
+            </Button>
+          </div>
         }
       />
       <div className="grid gap-3 mb-6 sm:grid-cols-2 lg:grid-cols-4">

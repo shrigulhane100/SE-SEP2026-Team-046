@@ -157,11 +157,16 @@ export const MentorCard = ({
         </span>
       )}
       {m.match !== null && m.match !== undefined && (
-        <span className="inline-flex items-center gap-1 text-accent font-semibold" title="Guidance area overlap match">
+        <span className="inline-flex items-center gap-1 text-accent font-semibold" title={m.match_reason || 'Skill & guidance area overlap match'}>
           <Sparkles size={13} />{m.match}% match
         </span>
       )}
     </div>
+    {m.match_reason && (
+      <div className="text-[11px] text-accent bg-accent/10 border border-accent/20 rounded-lg px-2.5 py-1.5">
+        {m.match_reason}
+      </div>
+    )}
     <ExpertiseTags items={[...(m.areas || []), ...(m.skills || [])]} />
     <SocialLinksStrip links={m.links} />
     <p className="text-sm text-gray-600 line-clamp-2 flex-1">{m.bio}</p>

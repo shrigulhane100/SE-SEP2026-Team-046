@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from sqlalchemy import Select, and_, func, literal, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.ai_features import score_mentors_intelligent
 from app.auth import Database, require_roles
 from app.mentoring_capacity import occupied_mentees
 from app.models import (
@@ -104,6 +105,7 @@ class MentorFilters(BaseModel):
     min_rating: float = Field(default=0.0, ge=0.0, le=5.0)
     min_experience: int = Field(default=0, ge=0, le=60)
     sort: Literal["relevance", "experience", "rating"] = "relevance"
+    match_mode: Literal["skill", "intelligent"] = "skill"
     limit: int = Field(default=50, ge=1, le=100)
     offset: int = Field(default=0, ge=0, le=2147483647)
 
@@ -136,6 +138,7 @@ class MentorResponse(BaseModel):
     average_rating: float | None = None
     rating_count: int = 0
     match: int | None = Field(ge=0, le=100)
+    match_reason: str | None = None
 
 
 class MentorVerificationResponse(MentorResponse):
@@ -337,10 +340,23 @@ def list_public_mentors(
 
 @student_mentor_router.get("")
 def list_mentors(
-    filters: Annotated[MentorFilters, Query()], student: Student, db: Database
+    filters: Annotated[MentorFilters, Query()],
+    student: Student,
+    db: Database,
 ) -> list[MentorResponse]:
     """Search, filter and rank mentors for the signed-in student."""
-    return find_mentors(db, filters, student_area_ids(db, student.user_id))
+    preferences = student_area_ids(db, student.user_id)
+    results = find_mentors(db, filters, preferences)
+    if filters.match_mode == "intelligent":
+        student_profile = db.scalar(
+            select(StudentProfile)
+            .options(selectinload(StudentProfile.guidance_areas.and_(GuidanceArea.is_active)))
+            .where(StudentProfile.user_id == student.user_id)
+        )
+        results = score_mentors_intelligent(
+            results, student_profile, preferences, filters.sort
+        )
+    return results
 
 
 @student_mentor_router.get(
