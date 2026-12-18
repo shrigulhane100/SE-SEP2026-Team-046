@@ -202,3 +202,112 @@ def test_admin_create_admin_and_duplicate_conflict(api, admin):
             },
         ),
     )
+
+
+def _sample_pdf(text: str) -> bytes:
+    safe = text.replace("(", "\\(").replace(")", "\\)")
+    stream = f"BT /F1 12 Tf 72 720 Td ({safe}) Tj ET".encode("latin-1")
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
+        f"4 0 obj << /Length {len(stream)} >> stream\n".encode("ascii") + stream + b"\nendstream endobj\n",
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for obj in objs:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref = len(out)
+    out.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("ascii"))
+    for off in offsets:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(f"trailer << /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode("ascii"))
+    return bytes(out)
+
+
+def test_intelligent_matching_resume_insights_and_broadcast(api, admin, areas):
+    m = make_mentor(api, admin, [areas[0]], max_mentees=3)
+    s = register(api, "STUDENT")
+
+    # 1. Dual matching toggle (skill vs intelligent)
+    rec(
+        "intelligent discovery",
+        "GET /mentors?match_mode=intelligent",
+        "intelligent",
+        200,
+        api.call("GET", "/mentors", s["token"], params={"match_mode": "intelligent", "limit": 20}),
+    )
+    r_int = api.call("GET", "/mentors", s["token"], params={"match_mode": "intelligent", "limit": 20}).json()
+    found = next(x for x in r_int if x["id"] == m["id"])
+    assert found["match_reason"] and "Intelligent match" in found["match_reason"]
+
+    rec(
+        "bad match mode",
+        "GET /mentors?match_mode=other",
+        "other",
+        422,
+        api.call("GET", "/mentors", s["token"], params={"match_mode": "other"}),
+    )
+
+    # 2. Resume upload & analyzer + SSRF guard
+    rec(
+        "analyze missing resume",
+        "POST /profile/resume/analyze",
+        "none",
+        404,
+        api.call("POST", "/profile/resume/analyze", s["token"]),
+    )
+    rec(
+        "analyze ssrf blocked",
+        "POST /profile/resume/analyze",
+        "localhost link",
+        422,
+        api.call("POST", "/profile/resume/analyze", s["token"], json={"resume_url": "http://127.0.0.1:8000/test.pdf"}),
+    )
+    pdf = _sample_pdf("Projects: FastAPI Python PostgreSQL Docker dashboard across 300 students. github.com/demo")
+    up = api.call(
+        "POST",
+        "/profile/resume",
+        s["token"],
+        files={"file": ("cv.pdf", pdf, "application/pdf")},
+    )
+    assert up.status_code == 200, up.text
+    an = rec(
+        "analyze uploaded pdf",
+        "POST /profile/resume/analyze",
+        "pdf",
+        200,
+        api.call("POST", "/profile/resume/analyze", s["token"]),
+    ).json()
+    assert "Python" in an["detected_skills"] and "FastAPI" in an["detected_skills"]
+
+    # 3. Admin insights RBAC & response shape
+    rec("insights student forbidden", "GET /admin/insights", "student", 403, api.call("GET", "/admin/insights", s["token"]))
+    ins = rec("admin insights", "GET /admin/insights", "admin", 200, api.call("GET", "/admin/insights", admin["token"])).json()
+    assert "area_gaps" in ins and "utilization_pct" in ins and "underserved_skills" in ins
+
+    # 4. Admin broadcast notification + RBAC
+    rec(
+        "broadcast student forbidden",
+        "POST /notifications/broadcast",
+        "student",
+        403,
+        api.call("POST", "/notifications/broadcast", s["token"], json={"title": "Hi", "message": "Hello users"}),
+    )
+    bcast = rec(
+        "admin broadcast",
+        "POST /notifications/broadcast",
+        "STUDENT",
+        201,
+        api.call(
+            "POST",
+            "/notifications/broadcast",
+            admin["token"],
+            json={"title": "Mock Week", "message": "Sign up by Friday.", "target_role": "STUDENT", "send_email": False},
+        ),
+    ).json()
+    assert bcast["sent_count"] >= 1
+    notes = api.call("GET", "/notifications", s["token"]).json()["items"]
+    assert any(n["type"] == "ANNOUNCEMENT" and "[Mock Week]" in n["message"] for n in notes)

@@ -193,3 +193,10 @@ Expanded live API functional and root security/state suites from **104 → 110 t
 | `testing/api_functional/test_goals_activities_feedback_notifications.py` *(Updated)* | 13 | Updated goal creation/modification cases to enforce mentor-only goal/task scheduling (`403` for students). | **PASS** |
 | `testing/api_independent/test_state_transitions.py` *(Updated 6 → 7)* | 7 | Added `test_student_can_leave_early` (`CLOSED -> 200`) and verified `COMPLETED` restricted to mentors (`403` for students). | **PASS** |
 | **Combined Live Suite Totals (`testing/`)** | **323** | `100` functional + `10` independent edge/state + `213` E2E scenarios (`235` logged rows in `testing/test_cases.csv`). | **PASS** |
+
+---
+
+## 8. Final Consolidated Regression Update (17 Dec 2026)
+
+- Added live functional verification in `testing/api_functional/test_m4_communication_calendar_support.py` (`test_intelligent_matching_resume_insights_and_broadcast`, expanding `testing/api_functional/` to `101` tests).
+- Re-executed the entire `testing/` suite end-to-end against PostgreSQL (Alembic `0001`→`0012`): **`324 passed in 60.56s`** (`0` failed, `0` skipped).

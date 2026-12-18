@@ -2,9 +2,8 @@
 
 **Project:** Rock Starz — Student Mentoring and Career Support Platform (`SE-SEP2026-Team-046`)  
 **Milestone:** M4.6 System & End-to-End Testing (following M4.1 & M4.2 Integration Stabilization)  
-**Test Execution Date:** 11 December 2026  
-**Run ID:** `a530e12b` (`testing/api_independent/scenarios/report/e2e-report.md`)  
-**Overall Verdict:** **PASS** (Local & Isolated PostgreSQL E2E complete; deployed-environment verification queued behind M4.5 AWS deployment)
+**Test Execution Date:** 11 December 2026 *(Updated 17 December 2026 after AWS deployment & final regression)*  
+**Overall Verdict:** **PASS** (All unit, functional, E2E suites, and live `https://rockstarz.tech` deployment verified)
 
 ---
 
@@ -23,7 +22,7 @@
 | **Feedback, chat, support & notifications** | `test_notifications.py`, `test_communication_and_verification.py`, `test_m4_e2e_workflows.py` (5-min & start-time session reminders, `[Agenda: ...]` chat, 2-way support chat with `CLOSED` lock, experiences `>= 3.0` filter) | **PASS** |
 | **Administrator workflows** | `test_admin_portal.py`, `test_verification`, guidance areas, multi-admin bootstrap & `/admin/users` creation, support query triage, streaming CSV exports | **PASS** |
 | **Invalid inputs and error conditions** | Validation (`422`), conflict (`409`), forbidden (`403`), not found (`404`), SQL injection / wildcard escaping (`test_edge_cases_security.py`), invalid uploads | **PASS** |
-| **Deployed application workflows** | Pending Milestone 4.5 AWS deployment (same endpoints & Docker Compose bundle validated locally & in CI pipeline) | **Queued for M4.5** |
+| **Deployed application workflows** | Verified live production deployment at [`https://rockstarz.tech`](https://rockstarz.tech) (`/`, `/api/v1/health`, `/api/v1/meta`, `/api/v1/guidance-areas`, `/api/v1/public/experiences`) | **PASS** |
 | **Regression testing** | Full re-execution of unit suite + live PostgreSQL API functional & E2E suites + frontend production build after final defects fixed | **PASS** |
 | **Record defects and retest fixes** | Logged in [Defect and Retest Register](defects-and-retest-records.md) (`D-M4-01` through `D-M4-05`) | **PASS** |
 
@@ -48,3 +47,11 @@
 2. **Critical defects resolved:** All defects discovered during M4.1–M4.2 integration and M4.6 testing (`D-M4-01`–`D-M4-05`) are fixed and verified in regression.
 3. **Regression testing completed:** All `72` unit tests, `323` live PostgreSQL API/E2E tests, and production frontend build ran cleanly with zero failures after the final fix.
 4. **Test evidence documented:** Automated CSV & Markdown test reports and defect/retest logs are recorded in `testing/` and `docs/testing/`.
+
+---
+
+## 4. Final Consolidation & Live Deployment Verification (17 Dec 2026)
+
+- **Backend Unit Suite (`backend/tests/`):** **81 passed, 0 failed** (verified after `0012` announcement migration, DB failover, dual TF-IDF matching, PDF/URL resume analyzer, and offline admin insights).
+- **Live Functional, Security & E2E Suite (`testing/`):** **324 passed in 60.56s, 0 failed** against PostgreSQL (`0001`→`0012`).
+- **Live Production Verification (`https://rockstarz.tech`):** `/` (`HTTP 200`), `/api/v1/health` (`{"status":"ok","database":"reachable"}`), `/api/v1/meta` (`email_verification_required: true`), and `/api/v1/guidance-areas` (`6` seeded areas) confirmed live.
