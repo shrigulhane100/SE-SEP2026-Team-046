@@ -30,7 +30,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://rockstarz_app:ci_ephemeral_password_only@127.0.0.1:5432/rockstarz_migration_check
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
